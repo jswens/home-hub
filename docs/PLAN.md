@@ -43,7 +43,9 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 4. **Home controls / Automations**: grid of tiles for chosen automations and scripts: on/off toggle for automations, "Run" for scripts/scenes, last-triggered time. Optional favourites (lights, thermostat).
 5. **Persistent chrome**: left or bottom nav rail (Agenda, Meals week view, Lists, Home), clock/date. Idle behaviour: return to Agenda after N minutes; optional dim/photo screensaver at night (stretch).
 
-## 4. Meal planning and recipes (decision needed)
+## 4. Meal planning and recipes
+
+**Decided (2026-12-08): Mealie.** Install the Mealie add-on, add the HA Mealie integration, and read meal plans via `mealie.get_mealplan` and recipes via `mealie.get_recipe`. The options considered are below for reference.
 
 | Source | How it fits | Notes |
 |---|---|---|
@@ -83,7 +85,7 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 
 | # | Milestone | Done when |
 |---|---|---|
-| 0 | **Prereqs** | Confirm HA install type, Pi/monitor details; install Google Calendar, Todoist and (if chosen) Mealie integrations; create kiosk user; HAOSKiosk shows a stock dashboard on the monitor with working touch |
+| 0 | **Prereqs** | Confirm HA install type, Pi/monitor details; install Mealie add-on and the Google Calendar, Todoist and Mealie integrations; create kiosk user; HAOSKiosk shows a stock dashboard on the monitor with working touch |
 | 1 | **Skeleton** | Vite/React/TS repo, panel loads in HA sidebar and on the kiosk, nav rail + 4 empty screens, dev loop against live HA |
 | 2 | **Calendar agenda** | 3-day view from multiple calendars, colors, all-day events, swipe/day paging, live refresh |
 | 3 | **Meals + recipes** | Meal slots per day, recipe overlay, week meal view |
@@ -94,7 +96,7 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 
 ## 8. Open questions for John
 
-1. Meal/recipe source (see §4). Recommendation: Mealie.
+1. ~~Meal/recipe source~~ Decided: Mealie.
 2. HA install type on the Pi (HA OS vs. Docker on Raspberry Pi OS), Pi model, monitor size/resolution.
 3. Which Google calendars and how many people; are they all in one Google account or several (HA's integration needs one config entry per account)?
 4. Which Todoist projects should appear as lists?
