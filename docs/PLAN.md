@@ -1,6 +1,6 @@
 # Home Hub build plan
 
-_Status: draft for review (2026-12-08)_
+_Status: draft for review (updated 2026-12-08)_
 
 ## 1. Goal
 
@@ -25,13 +25,30 @@ This keeps secrets and OAuth in HA, lets the app subscribe to live state over HA
 
 ### Getting it onto the monitor
 
-If the Pi runs **Home Assistant OS**, there is no desktop to run a browser, so use the **HAOSKiosk** add-on, which runs a kiosk browser on the Pi's HDMI output with touch input, pointed at our panel URL (`http://localhost:8123/home-hub`). If the Pi runs Raspberry Pi OS with HA in Docker, use Chromium in kiosk mode or TouchKio instead. **To confirm: which HA install type the Pi uses, Pi model/RAM, and the monitor's resolution.**
+The Pi runs **Home Assistant OS** (confirmed), so there is no desktop to run a browser. Use the **HAOSKiosk** add-on, which runs a kiosk browser on the Pi's HDMI output with touch input, pointed at our panel URL (`http://localhost:8123/home-hub`). The monitor is mounted in **portrait**; HAOSKiosk's rotation setting (or the X display rotation it exposes) turns the output 90°, and touch input must be rotated to match. Verify both in Milestone 0.
+
+### Using it on other devices
+
+Because it is an HA panel, the same app opens on any computer, phone or tablet logged into HA: in a browser at `/home-hub` or in the HA Companion app sidebar, including remotely if HA remote access (e.g. Nabu Casa) is set up. No extra hosting or login is needed.
 
 A dedicated HA user (e.g. `kitchen`, non-admin) is used for the kiosk login. The panel can be set `require_admin: false` and hidden from other users' sidebars.
 
 ## 3. Screens and interaction
 
-Landscape, designed for ~1920×1080 (adjust once resolution is known). Large touch targets (≥ 56 px), no hover-dependent UI, swipe + buttons for every gesture.
+Large touch targets (≥ 56 px), no hover-dependent UI, swipe + buttons for every gesture.
+
+### Responsive layouts
+
+The primary target is the kitchen monitor: **2K in portrait (~1440×2560, to be confirmed)**. The layout is fully responsive, driven by CSS container queries and the viewport's width and orientation, not by device detection:
+
+| Layout | When | Agenda | Navigation |
+|---|---|---|---|
+| **Kiosk portrait** (primary) | tall, ≥ 1000 px wide | 3 day columns across the top ~60%; meals row under each day; lists/automations preview panel at the bottom | bottom nav bar, large clock header |
+| **Desktop / tablet landscape** | wide, ≥ 1100 px | 3–5 day columns; side panel for lists | left nav rail |
+| **Tablet portrait** | 700–1000 px wide | 2–3 day columns | bottom nav bar |
+| **Phone** | < 700 px wide | 1 day at a time, swipe between days; meals inline | bottom tab bar |
+
+Text and spacing scale with `clamp()` so the kiosk is readable from across the kitchen and the phone view stays compact. Kiosk-only behaviours (idle return-to-home, night dimming, screen-awake) turn on with a `?kiosk=1` URL flag so they don't affect phones and computers.
 
 1. **Home / Agenda (default)**
    - Columns for Today + next 2 days (configurable 3–7); swipe left/right or arrow buttons to move by day; "Today" button to snap back.
@@ -61,7 +78,7 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 - Data layer: thin hooks over the `hass` object (`useEntities`, `useCalendarEvents`, `useTodoItems`, `useMealPlan`) using `hass.callWS` / `hass.callService` and WebSocket subscriptions; TanStack Query for caching/refresh.
 - Dates: `date-fns` / `Temporal` polyfill.
 - Dev loop: `vite dev` against a real HA instance using `home-assistant-js-websocket` + a dev-only long-lived token in `.env.local` (git-ignored), so the UI can be developed on the PC without deploying.
-- Tests: Vitest + React Testing Library for data hooks and layout logic; Playwright screenshots at the target resolution.
+- Tests: Vitest + React Testing Library for data hooks and layout logic; Playwright screenshots at each layout size (kiosk 1440×2560, desktop 1920×1080, tablet 820×1180, phone 390×844).
 - Config: a `home-hub.yaml` / JSON in HA `config/www/home-hub/` (or panel `config:` block) listing calendars + colors, Todoist lists, automation tiles, meal sources.
 
 ## 6. Deployment
@@ -86,7 +103,7 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 | # | Milestone | Done when |
 |---|---|---|
 | 0 | **Prereqs** | Confirm HA install type, Pi/monitor details; install Mealie add-on and the Google Calendar, Todoist and Mealie integrations; create kiosk user; HAOSKiosk shows a stock dashboard on the monitor with working touch |
-| 1 | **Skeleton** | Vite/React/TS repo, panel loads in HA sidebar and on the kiosk, nav rail + 4 empty screens, dev loop against live HA |
+| 1 | **Skeleton** | Vite/React/TS repo, panel loads in HA sidebar and on the kiosk, responsive shell (kiosk portrait, desktop, tablet, phone) with nav + 4 empty screens, dev loop against live HA |
 | 2 | **Calendar agenda** | 3-day view from multiple calendars, colors, all-day events, swipe/day paging, live refresh |
 | 3 | **Meals + recipes** | Meal slots per day, recipe overlay, week meal view |
 | 4 | **Todoist lists** | List tabs, check off items, live updates |
@@ -97,7 +114,7 @@ Landscape, designed for ~1920×1080 (adjust once resolution is known). Large tou
 ## 8. Open questions for John
 
 1. ~~Meal/recipe source~~ Decided: Mealie.
-2. HA install type on the Pi (HA OS vs. Docker on Raspberry Pi OS), Pi model, monitor size/resolution.
+2. ~~HA install type~~ HA OS. Monitor: 2K, portrait (confirm exact resolution, e.g. 1440×2560). Pi model/RAM still to confirm.
 3. Which Google calendars and how many people; are they all in one Google account or several (HA's integration needs one config entry per account)?
 4. Which Todoist projects should appear as lists?
 5. Which automations/scripts should be on the dashboard?
