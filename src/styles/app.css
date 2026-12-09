@@ -1,0 +1,140 @@
+/* Home Hub styles. Rendered inside the panel's shadow root, so nothing here
+   leaks into Home Assistant and HA's styles don't leak in. */
+:host {
+  display: block;
+  height: 100%;
+}
+
+.hub {
+  --bg: #12151a;
+  --surface: #1c2129;
+  --surface-2: #252b35;
+  --text: #f2f4f7;
+  --muted: #9aa4b2;
+  --accent: #5aa9ff;
+  --today: #2b3a52;
+  --radius: 16px;
+  --gap: clamp(8px, 1.2vmin, 20px);
+  --touch: 56px;
+  --font: clamp(15px, 1.1vmax, 26px);
+
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  grid-template-areas: "header" "main" "nav";
+  grid-template-rows: auto 1fr auto;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--font) / 1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.hub *, .hub *::before, .hub *::after { box-sizing: inherit; }
+
+.hub--nav-rail {
+  grid-template-areas: "nav header" "nav main";
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+}
+
+/* Header */
+.hub__header {
+  grid-area: header;
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--gap) * 1.5);
+  padding: var(--gap) calc(var(--gap) * 2);
+}
+.hub__clock { font-size: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hub__date { color: var(--muted); font-size: 1.1em; }
+.hub__badge {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #5a3b00;
+  color: #ffd27a;
+  font-size: 0.75em;
+}
+.hub--kiosk .hub__clock { font-size: 3.2em; }
+.hub--phone .hub__clock { font-size: 1.6em; }
+.hub--phone .hub__date { font-size: 0.95em; }
+
+.hub__main {
+  grid-area: main;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 calc(var(--gap) * 2) var(--gap);
+}
+
+/* Navigation */
+.nav { grid-area: nav; display: flex; background: var(--surface); }
+.nav--bottom { justify-content: space-around; padding: 6px var(--gap) calc(6px + env(safe-area-inset-bottom)); }
+.nav--rail { flex-direction: column; gap: var(--gap); padding: calc(var(--gap) * 2) var(--gap); }
+.nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: calc(var(--touch) * 1.5);
+  min-height: var(--touch);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.nav__item[aria-current="page"] { background: var(--surface-2); color: var(--text); }
+.nav__icon { font-size: 1.5em; line-height: 1; }
+.hub--kiosk .nav__item { min-height: calc(var(--touch) * 1.4); font-size: 1em; }
+
+/* Buttons */
+.btn {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.3em;
+  cursor: pointer;
+}
+.btn--text { font-size: 1em; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:active:not(:disabled) { background: var(--today); }
+
+/* Agenda */
+.agenda { display: flex; flex-direction: column; gap: var(--gap); height: 100%; }
+.agenda__toolbar { display: flex; gap: var(--gap); justify-content: flex-end; }
+.agenda__days {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap);
+  touch-action: pan-y;
+}
+.day {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.day--today { background: var(--today); }
+.day__header { padding: var(--gap) calc(var(--gap) * 1.5); border-bottom: 1px solid var(--surface-2); }
+.day__name { font-size: 1.25em; font-weight: 600; }
+.day__date { color: var(--muted); }
+.day__events { flex: 1; padding: var(--gap) calc(var(--gap) * 1.5); overflow: auto; }
+.day__meals { padding: var(--gap) calc(var(--gap) * 1.5); border-top: 1px solid var(--surface-2); min-height: 4em; }
+
+/* Generic screens */
+.screen h1 { margin: var(--gap) 0; font-size: 1.6em; }
+.placeholder { color: var(--muted); font-style: italic; margin: 0; }
