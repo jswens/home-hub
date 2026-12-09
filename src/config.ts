@@ -13,8 +13,18 @@ export interface CalendarConfig {
   color?: string;
 }
 
+export interface MealieConfig {
+  /** The Mealie integration's config entry. Found automatically when there is only one. */
+  config_entry_id?: string;
+  /** Mealie's own address (e.g. http://homeassistant.local:9925), used for recipe photos and "Open in Mealie". */
+  url?: string;
+  /** Meal types to show, in order. Default: breakfast, lunch, dinner, side, dessert, snack, drink. */
+  meal_types?: string[];
+}
+
 export interface HubConfig {
   calendars?: (CalendarConfig | string)[];
+  mealie?: MealieConfig;
 }
 
 export interface ResolvedCalendar {

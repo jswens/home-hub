@@ -7,8 +7,11 @@ import { resolveCalendars, type ResolvedCalendar } from "../config";
 import { eventsForDay, timeLabel, type AgendaEvent } from "../calendar/events";
 import { useCalendarEvents } from "../calendar/useCalendarEvents";
 import { useHiddenCalendars } from "../calendar/useHiddenCalendars";
+import { useMeals } from "../meals/useMeals";
+import { mealsOn } from "../meals/mealie";
+import { MealList } from "../meals/MealList";
 
-/** Day-by-day agenda of the configured calendars. Meals (Milestone 3) fill the bottom row. */
+/** Day-by-day agenda of the configured calendars, with each day's planned meals underneath. */
 export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: number }) {
   const { hass } = useHass();
   const config = useHubConfig();
@@ -32,6 +35,7 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
   const rangeEnd = addDays(days[days.length - 1], 1);
   const visibleIds = useMemo(() => visible.map((c) => c.entity), [visible]);
   const { events, loading, error } = useCalendarEvents(visibleIds, rangeStart, rangeEnd);
+  const mealsState = useMeals(rangeStart, days[days.length - 1]);
 
   return (
     <section className="agenda" aria-label="Calendar">
@@ -89,9 +93,11 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
                 ))}
                 {!loading && allDay.length === 0 && timed.length === 0 && <p className="placeholder">Nothing planned</p>}
               </div>
-              <div className="day__meals">
-                <p className="placeholder">Meals</p>
-              </div>
+              {mealsState.configured && (
+                <div className="day__meals" aria-label={`Meals ${formatMonthDay(day)}`}>
+                  <MealList meals={mealsOn(mealsState.meals, day)} compact />
+                </div>
+              )}
             </article>
           );
         })}

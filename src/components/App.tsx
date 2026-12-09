@@ -7,6 +7,9 @@ import { AgendaScreen } from "../screens/AgendaScreen";
 import { MealsScreen } from "../screens/MealsScreen";
 import { ListsScreen } from "../screens/ListsScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { RecipeContext } from "../meals/RecipeContext";
+import { RecipeView } from "../meals/RecipeView";
+import type { PlannedMeal } from "../meals/mealie";
 
 const IDLE_RESET_MS = 2 * 60_000;
 
@@ -19,7 +22,16 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
   // Bumped to make the agenda snap back to today.
   const [agendaResetKey, setAgendaResetKey] = useState(0);
 
+  const [openMeal, setOpenMeal] = useState<PlannedMeal | null>(null);
+  const closeRecipe = useCallback(() => setOpenMeal(null), []);
+
+  const selectScreen = useCallback((id: ScreenId) => {
+    setOpenMeal(null);
+    setScreen(id);
+  }, []);
+
   const goHome = useCallback(() => {
+    setOpenMeal(null);
     setScreen("agenda");
     setAgendaResetKey((k) => k + 1);
   }, []);
@@ -37,13 +49,16 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
         <div className="hub__date">{formatLongDate(now)}</div>
         {source !== "home-assistant" && <div className="hub__badge">{source === "mock" ? "Mock data" : "Dev"}</div>}
       </header>
-      <main className="hub__main">
-        {screen === "agenda" && <AgendaScreen key={agendaResetKey} today={now} dayCount={layout.dayCount} />}
-        {screen === "meals" && <MealsScreen />}
-        {screen === "lists" && <ListsScreen />}
-        {screen === "home" && <HomeScreen />}
-      </main>
-      <Nav current={screen} onSelect={setScreen} placement={layout.nav} />
+      <RecipeContext.Provider value={setOpenMeal}>
+        <main className="hub__main">
+          {screen === "agenda" && <AgendaScreen key={agendaResetKey} today={now} dayCount={layout.dayCount} />}
+          {screen === "meals" && <MealsScreen today={now} />}
+          {screen === "lists" && <ListsScreen />}
+          {screen === "home" && <HomeScreen />}
+        </main>
+        {openMeal && <RecipeView meal={openMeal} onClose={closeRecipe} />}
+      </RecipeContext.Provider>
+      <Nav current={screen} onSelect={selectScreen} placement={layout.nav} />
     </div>
   );
 }

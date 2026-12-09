@@ -10,9 +10,9 @@ A custom kitchen touchscreen dashboard (think Skylight calendar, built for our o
 
 See [docs/PLAN.md](docs/PLAN.md) for the architecture and milestones.
 
-| Kitchen monitor (portrait) | Phone |
-|---|---|
-| <img src="docs/screenshots/kiosk.png" width="300"> | <img src="docs/screenshots/phone.png" width="200"> |
+| Kitchen monitor (portrait) | Recipe | Phone: week of meals |
+|---|---|---|
+| <img src="docs/screenshots/kiosk.png" width="260"> | <img src="docs/screenshots/kiosk-recipe.png" width="260"> | <img src="docs/screenshots/phone-meals.png" width="180"> |
 
 ## Development
 
@@ -53,6 +53,8 @@ npm run build      # → dist/home-hub-panel.js
              color: "#5aa9ff"
            - entity: calendar.john
              color: "#ff8a5b"
+         mealie:
+           url: http://homeassistant.local:9925
    ```
 
    Bump `?v=` after each update so browsers pick up the new file.
@@ -76,6 +78,16 @@ Settings live under `config:` in the `panel_custom` entry above. Home Assistant 
 To add a calendar later, first add it to Home Assistant (for Google, add the account or calendar through the Google Calendar integration), then add its entity here and restart. If `calendars` is left out, every calendar entity is shown except Mealie's meal-plan calendars. An entity that doesn't exist shows as a dashed chip, so typos are easy to spot.
 
 On each screen you can tap a calendar's chip to hide or show it. That choice is saved in that browser only, so the kitchen screen and your phone can show different calendars.
+
+### Meals (Mealie)
+
+Meals come from the [Mealie integration](https://www.home-assistant.io/integrations/mealie/) in Home Assistant (Mealie 3.7 or newer). With one Mealie integration set up, Home Hub finds it on its own. Each day's meals show under that day on the calendar, and the **Meals** screen shows the next 7 days. Tap a meal that has a recipe to open it full screen. You can tap ingredients and steps to cross them off, and the screen stays awake while a recipe is open.
+
+| Option under `mealie:` | Default | What it does |
+|---|---|---|
+| `url` | none | Mealie's own address, e.g. `http://homeassistant.local:9925`. Enables recipe photos and an "Open in Mealie" link. |
+| `meal_types` | breakfast, lunch, dinner, side, dessert, snack, drink | Which meal types to show, in this order |
+| `config_entry_id` | auto | Only needed if you have more than one Mealie integration |
 
 ### Kiosk mode
 
