@@ -138,3 +138,50 @@
 /* Generic screens */
 .screen h1 { margin: var(--gap) 0; font-size: 1.6em; }
 .placeholder { color: var(--muted); font-style: italic; margin: 0; }
+
+/* Agenda toolbar: calendar chips + paging */
+.agenda__toolbar { justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.agenda__paging { display: flex; gap: var(--gap); margin-left: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: calc(var(--gap) * 0.75); }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--touch) * 0.8);
+  padding: 0 16px;
+  border: 2px solid var(--cal);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: color-mix(in srgb, var(--cal) 22%, transparent); color: var(--text); }
+.chip:disabled { opacity: 0.4; border-style: dashed; cursor: default; }
+.chip__dot { width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--cal); }
+.chip[aria-pressed="false"] .chip__dot { background: transparent; box-shadow: inset 0 0 0 2px var(--cal); }
+
+.notice { padding: var(--gap) calc(var(--gap) * 1.5); border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
+.notice--error { background: #4a1f24; color: #ffb4bd; }
+
+/* Events */
+.day__events { display: flex; flex-direction: column; gap: calc(var(--gap) * 0.6); }
+.agenda__days[aria-busy] .day__events { opacity: 0.7; transition: opacity 0.2s; }
+.event { --cal: var(--accent); border-radius: 10px; }
+.event--allday {
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--cal) 85%, black);
+  color: #0b0d10;
+  font-weight: 600;
+}
+.event--timed {
+  padding: 6px 10px 6px 14px;
+  border-left: 5px solid var(--cal);
+  background: color-mix(in srgb, var(--cal) 12%, var(--surface));
+}
+.event--past { opacity: 0.45; }
+.event__time { color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.event__title { font-weight: 500; overflow-wrap: anywhere; }
+.event__location { color: var(--muted); font-size: 0.85em; }
+.hub--phone .chips { width: 100%; }
