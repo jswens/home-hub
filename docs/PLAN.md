@@ -1,6 +1,6 @@
 # Home Hub build plan
 
-_Status: draft for review (updated 2026-12-08)_
+_Status: in progress (updated 2026-12-09). Milestones 1–2 done._
 
 ## 1. Goal
 
@@ -58,7 +58,8 @@ Text and spacing scale with `clamp()` so the kiosk is readable from across the k
 2. **Recipe view** (full-screen overlay): image, ingredients, steps in large type, servings; "keep screen awake" while open; back button.
 3. **Lists**: tabs for each Todoist project (e.g. Groceries, Chores); check off items with a tap; add item with on-screen keyboard (stretch).
 4. **Home controls / Automations**: grid of tiles for chosen automations and scripts: on/off toggle for automations, "Run" for scripts/scenes, last-triggered time. Optional favourites (lights, thermostat).
-5. **Persistent chrome**: left or bottom nav rail (Agenda, Meals week view, Lists, Home), clock/date. Idle behaviour: return to Agenda after N minutes; optional dim/photo screensaver at night (stretch).
+5. **Admin page** (Settings): an in-app screen, shown only to Home Assistant admins, to change Home Hub without editing YAML or restarting HA. See §4a.
+6. **Persistent chrome**: left or bottom nav rail (Agenda, Meals week view, Lists, Home), clock/date. Idle behaviour: return to Agenda after N minutes; optional dim/photo screensaver at night (stretch).
 
 ## 4. Meal planning and recipes
 
@@ -70,6 +71,21 @@ Text and spacing scale with `clamp()` so the kiosk is readable from across the k
 | Google Calendar "Meals" calendar | Plan meals as all-day events, recipe URL in the description | Zero new tools, but recipes open as web pages (ads, poor touch UX) and nothing structured. |
 | Todoist "Meal plan" project | Tasks with due dates + recipe links | Same weakness as above. |
 | Paprika / Plan to Eat / other app | Depends on API availability | Most lack HA integrations; more custom code. |
+
+## 4a. Admin page
+
+**Requirement (added 2026-12-09):** settings are managed from an admin page inside Home Hub.
+
+- **Who:** visible only to HA users with `is_admin`. The kiosk user (non-admin) and family phones never see it. An admin can open it from a gear icon in the nav.
+- **What it manages:**
+  - Calendars: pick from HA's `calendar.*` entities, rename, choose a color, reorder, add/remove.
+  - Meals: which Mealie integration to use (auto-detected), which meal types to show (breakfast/lunch/dinner/…), Mealie URL for images and "open in Mealie".
+  - Lists: which Todoist `todo.*` lists appear, their order and the default list.
+  - Home tiles: which automations, scripts and scenes appear, their order and labels.
+  - Display: number of days per layout, idle timeout, night dimming hours.
+- **Where settings live:** Home Assistant's built-in frontend system storage (`frontend/set_system_data`, key `home_hub`). Only admins can write it; every logged-in user, including the kiosk, can read it and gets changes live via `frontend/subscribe_system_data`. Settings are stored in HA's `.storage`, so they're included in HA backups. No custom integration or extra add-on needed.
+- **YAML stays as defaults:** the `config:` block in `panel_custom` is the starting point; anything saved from the admin page overrides it. A "Reset to YAML defaults" button clears the saved settings.
+- **Per-device choices** (e.g. hiding a calendar on one screen) stay in that browser's local storage and are separate from admin settings.
 
 ## 5. Tech stack
 
@@ -108,8 +124,9 @@ Text and spacing scale with `clamp()` so the kiosk is readable from across the k
 | 3 | **Meals + recipes** | Meal slots per day, recipe overlay, week meal view |
 | 4 | **Todoist lists** | List tabs, check off items, live updates |
 | 5 | **Automations** | Configurable tile grid, toggle/run, status |
-| 6 | **Polish** | Idle return-to-home, night dimming, weather, error/offline states, performance check on the Pi |
-| 7 | **Deploy automation** | One command (or GitHub Action) to build + push to HA |
+| 6 | **Admin page** | Admin-only Settings screen editing calendars, meals, lists, home tiles and display options; saved to HA system storage and applied live on every device |
+| 7 | **Polish** | Idle return-to-home, night dimming, weather, error/offline states, performance check on the Pi |
+| 8 | **Deploy automation** | One command (or GitHub Action) to build + push to HA |
 
 ## 8. Open questions for John
 
