@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { App } from "./components/App";
 import { HassContext } from "./hass/HassContext";
+import { ConfigContext } from "./hass/ConfigContext";
+import type { HubConfig } from "./config";
 import type { HassLike, HassSource } from "./hass/types";
 import css from "./styles/app.css?inline";
 
@@ -24,10 +26,23 @@ export class HomeHubPanel extends HTMLElement {
     return this._hass;
   }
 
+  private _panel?: { config?: HubConfig };
+  private _config: HubConfig = {};
+
+  /** HA passes the panel_custom entry here; `config` is the user's `config:` block. */
+  set panel(value: { config?: HubConfig } | undefined) {
+    this._panel = value;
+    const config = value?.config ?? {};
+    if (JSON.stringify(config) !== JSON.stringify(this._config)) this._config = config;
+    this.render();
+  }
+  get panel() {
+    return this._panel;
+  }
+
   // HA also passes these; not used yet but accepted so HA can set them.
   narrow = false;
   route: unknown;
-  panel: unknown;
 
   connectedCallback() {
     if (!this.root) {
@@ -52,7 +67,9 @@ export class HomeHubPanel extends HTMLElement {
     this.root?.render(
       <StrictMode>
         <HassContext.Provider value={{ hass: this._hass, source: this.source }}>
-          <App />
+          <ConfigContext.Provider value={this._config}>
+            <App />
+          </ConfigContext.Provider>
         </HassContext.Provider>
       </StrictMode>,
     );

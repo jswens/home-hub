@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
 import { HassContext } from "../hass/HassContext";
 import { createMockHass } from "../hass/mockHass";
@@ -35,6 +35,20 @@ describe("App", () => {
     expect(screen.getByText(/2 automations and 1 scripts found/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Lists/ }));
     expect(screen.getByText(/Groceries, Chores/)).toBeInTheDocument();
+  });
+
+  it("shows events from each calendar and hides a calendar when its chip is tapped", async () => {
+    localStorage.clear();
+    renderApp();
+    expect(await screen.findByText("Soccer practice")).toBeInTheDocument();
+    expect(screen.getByText("Gym")).toBeInTheDocument();
+    const johnChip = screen.getByRole("button", { name: "John" });
+    expect(johnChip).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(johnChip);
+    expect(johnChip).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(screen.queryByText("Gym")).not.toBeInTheDocument());
+    expect(screen.getByText("Soccer practice")).toBeInTheDocument();
+    localStorage.clear();
   });
 
   it("shows a badge when not running inside Home Assistant", () => {
