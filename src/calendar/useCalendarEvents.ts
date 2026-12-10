@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHass } from "../hass/HassContext";
+import { callServiceWithResponse, errorMessage } from "../hass/serviceResponse";
 import { toAgendaEvents, type AgendaEvent, type GetEventsResponse } from "./events";
 
 const REFRESH_MS = 5 * 60_000;
@@ -32,18 +33,16 @@ export function useCalendarEvents(calendars: string[], start: Date, end: Date): 
     }
     setState((s) => ({ ...s, loading: true }));
     try {
-      const result = await current.callWS<{ response: GetEventsResponse }>({
-        type: "call_service",
-        domain: "calendar",
-        service: "get_events",
-        service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() },
-        target: { entity_id: calendars },
-        return_response: true,
-      });
-      setState({ events: toAgendaEvents(result?.response), loading: false });
+      const response = await callServiceWithResponse<GetEventsResponse>(
+        current,
+        "calendar",
+        "get_events",
+        { start_date_time: start.toISOString(), end_date_time: end.toISOString() },
+        { entity_id: calendars },
+      );
+      setState({ events: toAgendaEvents(response), loading: false });
     } catch (err) {
-      const message = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err);
-      setState((s) => ({ ...s, loading: false, error: message }));
+      setState((s) => ({ ...s, loading: false, error: errorMessage(err) }));
     }
   }, [key]);
 

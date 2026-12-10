@@ -51,6 +51,29 @@ describe("App", () => {
     localStorage.clear();
   });
 
+  it("shows meals under each day and opens a recipe", async () => {
+    renderApp();
+    const dinner = await screen.findByRole("button", { name: /Sheet-pan chicken tacos/ });
+    expect(screen.getByText("Leftovers")).toBeInTheDocument();
+    fireEvent.click(dinner);
+    const dialog = screen.getByRole("dialog", { name: "Sheet-pan chicken tacos" });
+    expect(dialog).toBeInTheDocument();
+    expect(await screen.findByText("2 bell peppers, sliced")).toBeInTheDocument();
+    const step = screen.getByRole("button", { name: /Heat the oven/ });
+    fireEvent.click(step);
+    expect(step).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Close recipe" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lists the week's meals on the Meals screen", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Meals/ }));
+    expect(await screen.findByText("Overnight oats")).toBeInTheDocument();
+    expect(screen.getByText("Lemon garlic pasta")).toBeInTheDocument();
+    expect(screen.getByText("Use up the tacos")).toBeInTheDocument();
+  });
+
   it("shows a badge when not running inside Home Assistant", () => {
     renderApp();
     expect(screen.getByText("Mock data")).toBeInTheDocument();
