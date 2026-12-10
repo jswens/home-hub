@@ -89,6 +89,20 @@ Meals come from the [Mealie integration](https://www.home-assistant.io/integrati
 | `meal_types` | breakfast, lunch, dinner, side, dessert, snack, drink | Which meal types to show, in this order |
 | `config_entry_id` | auto | Only needed if you have more than one Mealie integration |
 
+### Lists (Todoist)
+
+Lists come from Home Assistant's to-do entities. With the [Todoist integration](https://www.home-assistant.io/integrations/todoist/), each Todoist project shows up as a `todo.*` entity. On the **Lists** screen you can switch lists with the tabs, tap an item to check it off, see completed items, and add new ones. Changes sync live in both directions. Each device remembers which list it last showed.
+
+`lists` is optional. Each entry is a plain entity id or `{ entity, name }`, and the first entry is the default list. If you leave it out, every to-do list is shown, sorted by name.
+
+```yaml
+config:
+  lists:
+    - todo.groceries
+    - entity: todo.household
+      name: Chores
+```
+
 ### Kiosk mode
 
 `?kiosk=1` turns on kitchen-only behaviour: after 2 minutes without a touch, it returns to the calendar on today.

@@ -34,7 +34,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: /Home/ }));
     expect(screen.getByText(/2 automations and 1 scripts found/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Lists/ }));
-    expect(screen.getByText(/Groceries, Chores/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Chores/ })).toBeInTheDocument();
   });
 
   it("shows events from each calendar and hides a calendar when its chip is tapped", async () => {
@@ -72,6 +72,30 @@ describe("App", () => {
     expect(await screen.findByText("Overnight oats")).toBeInTheDocument();
     expect(screen.getByText("Lemon garlic pasta")).toBeInTheDocument();
     expect(screen.getByText("Use up the tacos")).toBeInTheDocument();
+  });
+
+  it("switches lists, checks items off and adds items", async () => {
+    localStorage.clear();
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Lists/ }));
+    // Lists are sorted by name, so Chores is the default.
+    expect(await screen.findByRole("checkbox", { name: /Take out recycling/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Water the plants/ })).toHaveTextContent("Yesterday");
+
+    fireEvent.click(screen.getByRole("tab", { name: /Groceries/ }));
+    const milk = await screen.findByRole("checkbox", { name: /Milk/ });
+    expect(milk).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(milk);
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Milk/ })).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /Show completed \(2\)/ }));
+    expect(screen.getByRole("checkbox", { name: /Milk/ })).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "New item" }), { target: { value: "Paper towels" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("checkbox", { name: /Paper towels/ })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "New item" })).toHaveValue("");
+    localStorage.clear();
   });
 
   it("shows a badge when not running inside Home Assistant", () => {

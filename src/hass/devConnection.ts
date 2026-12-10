@@ -21,6 +21,7 @@ export async function connectDevHass(url: string, token: string, onUpdate: (hass
       user: { name: "Dev" },
       callService: (domain, service, data, target) => callService(connection, domain, service, data, target),
       callWS: (msg) => connection.sendMessagePromise(msg),
+      connection,
     });
   });
   return connection;

@@ -22,8 +22,23 @@ export interface MealieConfig {
   meal_types?: string[];
 }
 
+export interface ListConfig {
+  /** A to-do list entity, e.g. todo.groceries (Todoist projects appear as todo.* entities). */
+  entity: string;
+  /** Display name; defaults to the entity's friendly name. */
+  name?: string;
+}
+
+export interface ResolvedList {
+  entity: string;
+  name: string;
+  available: boolean;
+}
+
 export interface HubConfig {
   calendars?: (CalendarConfig | string)[];
+  /** To-do lists to show, in order. The first is the default. */
+  lists?: (ListConfig | string)[];
   mealie?: MealieConfig;
 }
 
@@ -65,4 +80,23 @@ export function resolveCalendars(config: HubConfig | undefined, states: HassEnti
       available: Boolean(state),
     };
   });
+}
+
+/** To-do lists to show, in order. With no `lists` configured, every to-do entity is shown, sorted by name. */
+export function resolveLists(config: HubConfig | undefined, states: HassEntities): ResolvedList[] {
+  const configured = config?.lists;
+  const entries: ListConfig[] = configured?.length
+    ? configured.map((l) => (typeof l === "string" ? { entity: l } : l)).filter((l) => typeof l?.entity === "string")
+    : Object.keys(states)
+        .filter((id) => id.startsWith("todo."))
+        .map((entity) => ({ entity }));
+  const resolved = entries.map((l) => {
+    const state = states[l.entity];
+    return {
+      entity: l.entity,
+      name: l.name ?? state?.attributes.friendly_name ?? prettifyEntityId(l.entity),
+      available: Boolean(state),
+    };
+  });
+  return configured?.length ? resolved : resolved.sort((a, b) => a.name.localeCompare(b.name));
 }
