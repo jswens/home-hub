@@ -1,4 +1,4 @@
-import { CALENDAR_PALETTE, resolveCalendars } from "./config";
+import { CALENDAR_PALETTE, resolveCalendars, resolveLists } from "./config";
 import { createMockHass } from "./hass/mockHass";
 
 const { states } = createMockHass();
@@ -27,5 +27,22 @@ describe("resolveCalendars", () => {
   it("shows every non-Mealie calendar when none are configured", () => {
     expect(resolveCalendars({}, states).map((c) => c.entity)).toEqual(["calendar.family", "calendar.john"]);
     expect(resolveCalendars(undefined, states)).toHaveLength(2);
+  });
+});
+
+describe("resolveLists", () => {
+  it("uses configured lists in order", () => {
+    expect(resolveLists({ lists: ["todo.groceries", { entity: "todo.chores", name: "House" }] }, states)).toEqual([
+      { entity: "todo.groceries", name: "Groceries", available: true },
+      { entity: "todo.chores", name: "House", available: true },
+    ]);
+  });
+
+  it("shows every to-do list by name when none are configured", () => {
+    expect(resolveLists({}, states).map((l) => l.name)).toEqual(["Chores", "Groceries"]);
+  });
+
+  it("flags missing lists", () => {
+    expect(resolveLists({ lists: ["todo.nope"] }, states)[0].available).toBe(false);
   });
 });

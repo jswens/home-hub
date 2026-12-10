@@ -53,7 +53,7 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
         <main className="hub__main">
           {screen === "agenda" && <AgendaScreen key={agendaResetKey} today={now} dayCount={layout.dayCount} />}
           {screen === "meals" && <MealsScreen today={now} />}
-          {screen === "lists" && <ListsScreen />}
+          {screen === "lists" && <ListsScreen now={now} />}
           {screen === "home" && <HomeScreen />}
         </main>
         {openMeal && <RecipeView meal={openMeal} onClose={closeRecipe} />}

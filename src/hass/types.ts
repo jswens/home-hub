@@ -27,6 +27,13 @@ export interface HassLike {
     target?: HassTarget,
   ): Promise<unknown>;
   callWS<T>(msg: { type: string; [key: string]: unknown }): Promise<T>;
+  /** The live WebSocket connection, for subscriptions (e.g. to-do list updates). */
+  connection: HassConnection;
+}
+
+export interface HassConnection {
+  /** Subscribes to a WebSocket command's events; resolves to an unsubscribe function. */
+  subscribeMessage<T>(callback: (event: T) => void, msg: { type: string; [key: string]: unknown }): Promise<() => Promise<void>>;
 }
 
 /** Where the hass object came from; shown in the UI during development. */

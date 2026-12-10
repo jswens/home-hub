@@ -1,6 +1,6 @@
 # Home Hub build plan
 
-_Status: in progress (updated 2026-12-09). Milestones 1–3 done._
+_Status: in progress (updated 2026-12-09). Milestones 1–4 done; running on HA._
 
 ## 1. Goal
 

@@ -102,6 +102,27 @@ function mockMealplan(base: Date) {
   ];
 }
 
+type MockTodo = { uid: string; summary: string; status: "needs_action" | "completed"; due?: string; description?: string };
+
+function mockTodos(base: Date): Record<string, MockTodo[]> {
+  const d = (n: number) => ymd(addDays(startOfDay(base), n));
+  return {
+    "todo.groceries": [
+      { uid: "g1", summary: "Milk", status: "needs_action" },
+      { uid: "g2", summary: "Tortillas", status: "needs_action", description: "For taco night" },
+      { uid: "g3", summary: "Bell peppers (2)", status: "needs_action" },
+      { uid: "g4", summary: "Coffee beans", status: "needs_action" },
+      { uid: "g5", summary: "Bananas", status: "completed" },
+    ],
+    "todo.chores": [
+      { uid: "c1", summary: "Take out recycling", status: "needs_action", due: d(0) },
+      { uid: "c2", summary: "Water the plants", status: "needs_action", due: d(-1) },
+      { uid: "c3", summary: "Change furnace filter", status: "needs_action", due: d(5) },
+      { uid: "c4", summary: "Vacuum living room", status: "completed" },
+    ],
+  };
+}
+
 /** Mock Home Assistant used when no dev token is configured, and in tests. */
 export function createMockHass(base: Date = new Date()): HassLike {
   const states = Object.fromEntries(
@@ -109,8 +130,8 @@ export function createMockHass(base: Date = new Date()): HassLike {
       entity("calendar.family", "off", "Family"),
       entity("calendar.john", "off", "John"),
       entity("calendar.mealie_dinner", "off", "Mealie Dinner"),
-      entity("todo.groceries", "4", "Groceries"),
-      entity("todo.chores", "2", "Chores"),
+      entity("todo.groceries", "4", "Groceries", { supported_features: 127 }),
+      entity("todo.chores", "3", "Chores", { supported_features: 127 }),
       entity("automation.morning_lights", "on", "Morning lights", { last_triggered: now }),
       entity("automation.away_mode", "off", "Away mode"),
       entity("script.goodnight", "off", "Goodnight"),
@@ -118,12 +139,42 @@ export function createMockHass(base: Date = new Date()): HassLike {
     ].map((e) => [e.entity_id, e]),
   );
   const events = mockEvents(base);
+  const todos = mockTodos(base);
+  const listeners = new Map<string, Set<(e: { items: MockTodo[] }) => void>>();
+  const notify = (entity: string) => listeners.get(entity)?.forEach((cb) => cb({ items: todos[entity].map((i) => ({ ...i })) }));
+  let nextUid = 100;
   return {
     states,
     user: { name: "Mock user" },
     async callService(domain, service, data, target) {
+      const ids = target?.entity_id;
+      const entity = Array.isArray(ids) ? ids[0] : ids;
+      if (domain === "todo" && entity && todos[entity]) {
+        if (service === "update_item") {
+          const item = todos[entity].find((i) => i.uid === data?.item || i.summary === data?.item);
+          if (item && (data?.status === "completed" || data?.status === "needs_action")) item.status = data.status;
+        } else if (service === "add_item") {
+          todos[entity].push({ uid: `n${nextUid++}`, summary: String(data?.item), status: "needs_action" });
+        }
+        notify(entity);
+        return undefined;
+      }
       console.info("[mock] callService", domain, service, data, target);
       return undefined;
+    },
+    connection: {
+      async subscribeMessage<T>(callback: (event: T) => void, msg: { type: string; [key: string]: unknown }) {
+        if (msg.type !== "todo/item/subscribe") throw new Error(`[mock] unsupported subscription ${msg.type}`);
+        const entity = String(msg.entity_id);
+        if (!todos[entity]) throw { code: "invalid_entity_id", message: `To-do list entity not found: ${entity}` };
+        const cb = callback as unknown as (e: { items: MockTodo[] }) => void;
+        if (!listeners.has(entity)) listeners.set(entity, new Set());
+        listeners.get(entity)!.add(cb);
+        queueMicrotask(() => cb({ items: todos[entity].map((i) => ({ ...i })) }));
+        return async () => {
+          listeners.get(entity)?.delete(cb);
+        };
+      },
     },
     async callWS<T>(msg: { type: string; [key: string]: unknown }) {
       if (msg.type === "call_service" && msg.domain === "calendar" && msg.service === "get_events") {

@@ -35,7 +35,7 @@ npm run build      # → dist/home-hub-panel.js
 
 ## Install in Home Assistant
 
-1. Build, then copy `dist/home-hub-panel.js` to `/config/www/home-hub/` on the Pi (Samba share or SSH add-on). CI also uploads the built file as an artifact on every push.
+1. Build, then copy `dist/home-hub.js`, `dist/home-hub-panel.js` and `dist/version.json` to `/config/www/home-hub/` on the Pi (SSH or Samba add-on). CI also uploads the built files as an artifact on every push.
 2. Add to `configuration.yaml` and restart HA:
 
    ```yaml
@@ -44,7 +44,7 @@ npm run build      # → dist/home-hub-panel.js
        sidebar_title: Home Hub
        sidebar_icon: mdi:view-dashboard
        url_path: home-hub
-       module_url: /local/home-hub/home-hub-panel.js?v=1
+       module_url: /local/home-hub/home-hub.js
        require_admin: false
        config:
          calendars:
@@ -57,7 +57,7 @@ npm run build      # → dist/home-hub-panel.js
            url: http://homeassistant.local:9925
    ```
 
-   Bump `?v=` after each update so browsers pick up the new file.
+   `home-hub.js` is a tiny loader that never changes. It reads `version.json` and loads the matching build, so later updates only need the files copied and the page reloaded, without restarting HA. Home Assistant tells browsers to cache `/local` files for a month, and the loader gets around that.
 3. Open **Home Hub** in the HA sidebar.
 4. Kitchen monitor: in the HAOSKiosk add-on, set the URL to `http://localhost:8123/home-hub?kiosk=1` and rotate the display and touch input to portrait.
 
@@ -88,6 +88,20 @@ Meals come from the [Mealie integration](https://www.home-assistant.io/integrati
 | `url` | none | Mealie's own address, e.g. `http://homeassistant.local:9925`. Enables recipe photos and an "Open in Mealie" link. |
 | `meal_types` | breakfast, lunch, dinner, side, dessert, snack, drink | Which meal types to show, in this order |
 | `config_entry_id` | auto | Only needed if you have more than one Mealie integration |
+
+### Lists (Todoist)
+
+Lists come from Home Assistant's to-do entities. With the [Todoist integration](https://www.home-assistant.io/integrations/todoist/), each Todoist project shows up as a `todo.*` entity. On the **Lists** screen you can switch lists with the tabs, tap an item to check it off, see completed items, and add new ones. Changes sync live in both directions. Each device remembers which list it last showed.
+
+`lists` is optional. Each entry is a plain entity id or `{ entity, name }`, and the first entry is the default list. If you leave it out, every to-do list is shown, sorted by name.
+
+```yaml
+config:
+  lists:
+    - todo.groceries
+    - entity: todo.household
+      name: Chores
+```
 
 ### Kiosk mode
 
