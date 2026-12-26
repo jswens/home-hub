@@ -1,15 +1,5 @@
-import { addDays, startOfDay } from "../lib/dates";
-
-/** One event as returned by Home Assistant's calendar.get_events action. */
-export interface HaCalendarEvent {
-  start: string;
-  end: string;
-  summary: string;
-  description?: string;
-  location?: string;
-}
-
-export type GetEventsResponse = Record<string, { events: HaCalendarEvent[] }>;
+import { addDays, parseYmd, startOfDay } from "../../shared/dates";
+import type { EventsResponse } from "../../shared/types";
 
 export interface AgendaEvent {
   id: string;
@@ -25,20 +15,14 @@ export interface AgendaEvent {
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** "2026-12-08" → local midnight (not UTC, which `new Date()` would give). */
-function parseDateOnly(value: string): Date {
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-export function toAgendaEvents(response: GetEventsResponse | undefined): AgendaEvent[] {
+export function toAgendaEvents(response: EventsResponse | undefined): AgendaEvent[] {
   if (!response) return [];
   const out: AgendaEvent[] = [];
-  for (const [calendar, { events }] of Object.entries(response)) {
-    events?.forEach((e, i) => {
+  for (const [calendar, { events }] of Object.entries(response.calendars)) {
+    events.forEach((e, i) => {
       const allDay = DATE_ONLY.test(e.start);
-      const start = allDay ? parseDateOnly(e.start) : new Date(e.start);
-      let end = allDay ? parseDateOnly(e.end) : new Date(e.end);
+      const start = allDay ? parseYmd(e.start) : new Date(e.start);
+      let end = allDay ? parseYmd(e.end) : new Date(e.end);
       if (!(end > start)) end = allDay ? addDays(start, 1) : start;
       out.push({
         id: `${calendar}|${e.start}|${e.summary}|${i}`,

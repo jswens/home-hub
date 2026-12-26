@@ -4,7 +4,7 @@ const day = (n: number) => new Date(2026, 11, n);
 
 describe("toAgendaEvents", () => {
   it("parses all-day events as local dates", () => {
-    const [e] = toAgendaEvents({ "calendar.a": { events: [{ start: "2026-12-08", end: "2026-12-09", summary: "Trash" }] } });
+    const [e] = toAgendaEvents({ calendars: { a: { events: [{ start: "2026-12-08", end: "2026-12-09", summary: "Trash" }] } } });
     expect(e.allDay).toBe(true);
     expect(e.start).toEqual(day(8));
     expect(e.end).toEqual(day(9));
@@ -13,8 +13,8 @@ describe("toAgendaEvents", () => {
   it("parses timed events and keeps the calendar", () => {
     const start = new Date(2026, 11, 8, 9).toISOString();
     const end = new Date(2026, 11, 8, 10).toISOString();
-    const [e] = toAgendaEvents({ "calendar.b": { events: [{ start, end, summary: "" }] } });
-    expect(e).toMatchObject({ calendar: "calendar.b", allDay: false, title: "(No title)" });
+    const [e] = toAgendaEvents({ calendars: { b: { events: [{ start, end, summary: "" }] } } });
+    expect(e).toMatchObject({ calendar: "b", allDay: false, title: "(No title)" });
     expect(e.start.getHours()).toBe(9);
   });
 
@@ -24,20 +24,20 @@ describe("toAgendaEvents", () => {
 });
 
 describe("eventsForDay", () => {
-  const events = toAgendaEvents({
-    "calendar.a": {
+  const events = toAgendaEvents({ calendars: {
+    a: {
       events: [
         { start: "2026-12-08", end: "2026-12-11", summary: "Visit" },
         { start: new Date(2026, 11, 8, 15).toISOString(), end: new Date(2026, 11, 8, 16).toISOString(), summary: "Late" },
       ],
     },
-    "calendar.b": {
+    b: {
       events: [
         { start: new Date(2026, 11, 8, 9).toISOString(), end: new Date(2026, 11, 8, 10).toISOString(), summary: "Early" },
         { start: new Date(2026, 11, 8, 23).toISOString(), end: new Date(2026, 11, 9, 1).toISOString(), summary: "Overnight" },
       ],
     },
-  });
+  } });
 
   it("puts all-day first and sorts timed events by start", () => {
     const { allDay, timed } = eventsForDay(events, day(8));

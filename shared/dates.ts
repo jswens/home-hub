@@ -40,3 +40,14 @@ export function formatClock(date: Date): string {
 export function formatLongDate(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 }
+
+/** "YYYY-MM-DD" in local time. */
+export function ymd(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** "2026-12-08" as local midnight (not UTC, which `new Date()` would give). */
+export function parseYmd(value: string): Date {
+  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d);
+}

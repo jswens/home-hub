@@ -1,27 +1,16 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// `npm run dev` serves index.html (src/dev/main.tsx) for local development.
-// `npm run build` produces a single ES module, dist/home-hub-panel.js, that
-// Home Assistant loads as a custom panel (see README).
+// `npm run dev` serves the web app with live reload and passes /api to the
+// Home Hub server. `npm run build` writes dist/, which that server then serves.
 export default defineConfig({
   plugins: [react()],
-  define: {
-    "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? "production"),
-  },
-  build: {
-    lib: {
-      entry: "src/panel.tsx",
-      formats: ["es"],
-      fileName: () => "home-hub-panel.js",
-    },
-    target: "es2022",
-    minify: true,
-    sourcemap: true,
-  },
+  server: { proxy: { "/api": `http://localhost:${process.env.PORT ?? 8080}` } },
+  build: { target: "es2022" },
   test: {
     environment: "jsdom",
     globals: true,
     setupFiles: ["src/test-setup.ts"],
+    include: ["{src,server,shared}/**/*.test.{ts,tsx}"],
   },
 });
