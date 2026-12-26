@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHub } from "../api/HubContext";
 import { isKioskMode, useIdle, useLayout, useNow } from "../lib/hooks";
 import { formatClock, formatLongDate } from "../../shared/dates";
@@ -7,9 +7,10 @@ import { AgendaScreen } from "../screens/AgendaScreen";
 import { MealsScreen } from "../screens/MealsScreen";
 import { ListsScreen } from "../screens/ListsScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
-import { RecipeContext } from "../meals/RecipeContext";
+import { EditRecipe } from "../meals/EditRecipe";
+import { MealsContext, type MealView } from "../meals/MealsContext";
+import { PlanMeal } from "../meals/PlanMeal";
 import { RecipeView } from "../meals/RecipeView";
-import type { PlannedMeal } from "../meals/meals";
 
 export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -20,11 +21,20 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
   // Bumped to make the agenda snap back to today.
   const [agendaResetKey, setAgendaResetKey] = useState(0);
 
-  const [openMeal, setOpenMeal] = useState<PlannedMeal | null>(null);
-  const closeRecipe = useCallback(() => setOpenMeal(null), []);
+  // Full-screen meal views, the newest on top: closing the recipe form goes back to the recipe.
+  const [views, setViews] = useState<MealView[]>([]);
+  const view = views.at(-1);
+  const closeView = useCallback(() => setViews((all) => all.slice(0, -1)), []);
+  const closeAllViews = useCallback(() => setViews([]), []);
+  const [mealsRevision, setMealsRevision] = useState(0);
+  const mealsChanged = useCallback(() => setMealsRevision((r) => r + 1), []);
+  const mealsContext = useMemo(
+    () => ({ open: (next: MealView) => setViews((all) => [...all, next]), revision: mealsRevision }),
+    [mealsRevision],
+  );
 
   const selectScreen = useCallback((id: ScreenId) => {
-    setOpenMeal(null);
+    setViews([]);
     setScreen(id);
   }, []);
 
@@ -42,7 +52,7 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
 
   const goHome = useCallback(() => {
     setIdle(true);
-    setOpenMeal(null);
+    setViews([]);
     setScreen("agenda");
     setAgendaResetKey((k) => k + 1);
   }, []);
@@ -60,15 +70,17 @@ export function App({ kiosk = isKioskMode() }: { kiosk?: boolean }) {
         <div className="hub__date">{formatLongDate(now)}</div>
         {error ? <div className="hub__badge">Offline</div> : hub.demo && <div className="hub__badge">Demo data</div>}
       </header>
-      <RecipeContext.Provider value={setOpenMeal}>
+      <MealsContext.Provider value={mealsContext}>
         <main className="hub__main">
           {screen === "agenda" && <AgendaScreen key={agendaResetKey} today={now} dayCount={layout.kind === "kiosk" ? hub.display.kioskDays : layout.dayCount} />}
           {screen === "meals" && <MealsScreen today={now} />}
           {screen === "lists" && <ListsScreen now={now} />}
           {screen === "settings" && <SettingsScreen />}
         </main>
-        {openMeal && <RecipeView meal={openMeal} onClose={closeRecipe} />}
-      </RecipeContext.Provider>
+        {view?.kind === "recipe" && <RecipeView id={view.id} name={view.name} context={view.context} onClose={closeView} />}
+        {view?.kind === "edit-recipe" && <EditRecipe recipe={view.recipe} onClose={closeView} onChanged={mealsChanged} onRemoved={closeAllViews} />}
+        {view?.kind === "plan" && <PlanMeal draft={view.draft} onClose={closeView} onChanged={mealsChanged} />}
+      </MealsContext.Provider>
       <Nav current={screen} onSelect={selectScreen} placement={layout.nav} />
     </div>
   );

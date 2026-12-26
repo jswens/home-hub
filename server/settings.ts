@@ -1,17 +1,15 @@
 import { randomUUID } from "node:crypto";
 import {
   CALENDAR_PALETTE,
-  DEFAULT_MEAL_TYPES,
+  MEAL_TYPES,
   type CalendarInput,
   type DisplaySettings,
   type ListInfo,
-  type MealieInput,
   type SettingsView,
   type TodoistInput,
 } from "../shared/types.ts";
 import { HubError } from "./errors.ts";
 import { IcalCalendar, normalizeCalendarUrl } from "./ical.ts";
-import { MealieClient } from "./mealie.ts";
 import type { Settings, SettingsStore } from "./store.ts";
 import { TodoistClient } from "./todoist.ts";
 
@@ -27,20 +25,6 @@ function list<T>(value: unknown, field: string): T[] {
   return value as T[];
 }
 
-/** An http(s) address without a trailing slash, or "" when empty. */
-function address(value: unknown, field: string): string {
-  const raw = text(value ?? "", field, 500);
-  if (!raw) return "";
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new HubError(`${field} must be a full address, like http://192.168.1.20:9925`, 400);
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new HubError(`${field} must start with http:// or https://`, 400);
-  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
-}
-
 /** Reads and changes settings for the Settings page. New sign-ins are tried before they're saved. */
 export class SettingsService {
   private readonly store: SettingsStore;
@@ -50,10 +34,10 @@ export class SettingsService {
   }
 
   view(): SettingsView {
-    const { calendars, mealie, todoist, display } = this.store.get();
+    const { calendars, meals, todoist, display } = this.store.get();
     return {
       calendars: calendars.map(({ id, name, color, url }) => ({ id, name, color, source: new URL(url).hostname })),
-      mealie: { url: mealie.url, linkUrl: mealie.linkUrl, hasToken: Boolean(mealie.token), mealTypes: mealie.mealTypes },
+      meals,
       todoist: { hasToken: Boolean(todoist.token), lists: todoist.lists },
       display,
     };
@@ -85,18 +69,11 @@ export class SettingsService {
     this.store.update({ calendars: next });
   }
 
-  async setMealie(input: MealieInput) {
-    const saved = this.store.get().mealie;
-    const url = address(input?.url, "Mealie's address");
-    const linkUrl = address(input.linkUrl, "The link address");
-    const mealTypes = list<string>(input.mealTypes, "Meal types").filter((t) => DEFAULT_MEAL_TYPES.includes(t));
-    if (!mealTypes.length) throw new HubError("Pick at least one meal type", 400);
-    const typed = text(input.token ?? "", "Token", 2000);
-    // A saved token is only ever sent to the address it was entered for.
-    const token = !url ? "" : typed || (url === saved.url ? saved.token : "");
-    if (url && !token) throw new HubError("Paste a Mealie API token for this address", 400);
-    if (url && (url !== saved.url || token !== saved.token)) await new MealieClient({ url, linkUrl, token }).check();
-    this.store.update({ mealie: { url, linkUrl, token, mealTypes } });
+  setMeals(input: SettingsView["meals"]) {
+    const chosen = list<string>(input?.types, "Meals");
+    const types = MEAL_TYPES.filter((t) => chosen.includes(t));
+    if (!types.length) throw new HubError("Pick at least one meal", 400);
+    this.store.update({ meals: { types } });
   }
 
   async setTodoist(input: TodoistInput) {

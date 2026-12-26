@@ -1,9 +1,7 @@
 // @vitest-environment node
-import { ingredientText, MealieClient } from "./mealie.ts";
 import { TodoistClient } from "./todoist.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-const RECIPE_ID = "3f2b0a52-7a0e-4d0c-9d38-0d6b7a5f3c11";
 
 /** Stands in for a service: answers by "METHOD path" and records what was sent. */
 function fakeService(routes: Record<string, (url: URL, init: RequestInit) => Response>) {
@@ -58,50 +56,5 @@ describe("TodoistClient", () => {
   it("explains a refused token", async () => {
     fakeService({ "GET /api/v1/projects": () => json({}, 401) });
     await expect(new TodoistClient("bad").projects()).rejects.toThrow("Todoist refused the saved sign-in");
-  });
-});
-
-describe("MealieClient", () => {
-  const client = new MealieClient({ url: "http://mealie:9000", linkUrl: "http://kitchen.local:9925", token: "tok" });
-
-  it("reads the plan for a range of days", async () => {
-    const calls = fakeService({
-      "GET /api/households/mealplans": () =>
-        json({
-          items: [
-            { id: 7, date: "2026-12-08", entryType: "dinner", title: "", text: "", recipe: { id: RECIPE_ID, name: "Tacos", slug: "tacos", image: "x1", totalTime: "35 min", recipeServings: 4 } },
-            { id: 8, date: "2026-12-09", entryType: "lunch", title: "Leftovers", text: "Use up tacos", recipe: null },
-          ],
-        }),
-    });
-    const [tacos, leftovers] = await client.mealPlan("2026-12-08", "2026-12-10");
-    expect(tacos).toMatchObject({
-      type: "dinner",
-      recipe: { name: "Tacos", hasImage: true, totalTime: "35 min", servings: "4 servings", link: "http://kitchen.local:9925/g/home/r/tacos" },
-    });
-    expect(leftovers).toMatchObject({ title: "Leftovers", note: "Use up tacos", recipe: undefined });
-    expect(Object.fromEntries(calls[0].url.searchParams)).toEqual({ start_date: "2026-12-08", end_date: "2026-12-10", perPage: "-1" });
-  });
-
-  it("reads a recipe", async () => {
-    fakeService({
-      [`GET /api/recipes/${RECIPE_ID}`]: () =>
-        json({ id: RECIPE_ID, name: "Tacos", slug: "tacos", recipeIngredient: [{ title: "Filling", display: "1 onion" }, { display: "" }], recipeInstructions: [{ title: "", text: "Chop." }] }),
-    });
-    expect(await client.recipe(RECIPE_ID)).toMatchObject({ ingredients: [{ heading: "Filling", text: "1 onion" }], steps: [{ text: "Chop." }] });
-  });
-
-  it("only asks for ids that look like recipes", async () => {
-    const calls = fakeService({});
-    await expect(client.recipe("../users/self")).rejects.toThrow("Recipe not found");
-    expect(calls).toHaveLength(0);
-  });
-});
-
-describe("ingredientText", () => {
-  it("prefers Mealie's own text, then builds it from parts", () => {
-    expect(ingredientText({ display: "2 cups flour", originalText: "two cups flour" })).toBe("2 cups flour");
-    expect(ingredientText({ originalText: "a pinch of salt" })).toBe("a pinch of salt");
-    expect(ingredientText({ quantity: 1.5, unit: { name: "cup" }, food: { name: "milk" }, note: "warm" })).toBe("1½ cup milk warm");
   });
 });

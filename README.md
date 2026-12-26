@@ -3,7 +3,7 @@
 A custom kitchen touchscreen dashboard (think Skylight calendar, built for our own needs). It's a self-contained web app: run it on any always-on machine at home, then open it on the kitchen monitor, phones, tablets and computers.
 
 - Several calendars in a day-by-day view (Google, Outlook, iCloud, or anything with an iCal link)
-- Planned meals per day from [Mealie](https://mealie.io), tap through to the recipe
+- A built-in meal planner and recipe book: plan the week, tap through to the recipe
 - Todoist lists: switch between them, add items, tick them off
 - A password-protected Settings page
 - Layouts for the portrait kitchen monitor, desktop, tablet and phone
@@ -25,13 +25,13 @@ npm run dev:demo     # http://localhost:5173
 
 ## Install
 
-### With Docker (includes Mealie)
+### With Docker
 
 ```bash
 docker compose up -d --build
 ```
 
-Home Hub is then at `http://<machine>:8080` and Mealie at `http://<machine>:9925`. If you already have Mealie, delete its section from `compose.yaml` first. Set `TZ` there to your time zone.
+Home Hub is then at `http://<machine>:8080`. Set `TZ` in `compose.yaml` to your time zone.
 
 ### Without Docker
 
@@ -52,16 +52,19 @@ Open **Settings** from a computer, where pasting is easy, and choose a password.
 | Section | What to paste | Where to find it |
 |---|---|---|
 | Calendars | Secret address in iCal format | [Google Calendar](https://calendar.google.com) on a computer: Settings, pick the calendar, Integrate calendar |
-| Meals | Mealie's address and an API token | Mealie: your profile, API Tokens |
 | Lists | API token, then pick the lists | Todoist: Settings, Integrations, Developer |
-
-With the Docker setup above, Mealie's address is `http://mealie:9000`, and the address for links is `http://<machine>:9925`.
 
 On any screen, tapping a calendar's name hides or shows it on that device only.
 
+## Meals and recipes
+
+Nothing to connect. On the **Meals** screen, **Plan** shows a week at a time and **Recipes** holds your recipes. When writing a recipe, put one ingredient or step on each line; a line ending in a colon ("For the sauce:") becomes a heading. Lists pasted from a website lose their bullets and numbers by themselves.
+
+They're saved in `meals.json`, in the same folder as `settings.json`. **It's the only copy, so back it up.**
+
 ## Security
 
-- **Keep Home Hub on your home network.** Anyone who can open it can see your calendars, meals and lists, and change list items. Only Settings needs the password. To use it away from home, use a VPN such as Tailscale.
+- **Keep Home Hub on your home network.** Anyone who can open it can see your calendars, meals and lists, and change meals, recipes and list items. Only Settings needs the password. To use it away from home, use a VPN such as Tailscale.
 - `settings.json` holds your tokens and private calendar links, unencrypted. Treat backups of it as secret.
 - Forgot the password? Stop Home Hub, delete the `"admin"` part of `settings.json`, start it again and choose a new one.
 
@@ -72,7 +75,7 @@ Set these as environment variables.
 | Name | Default | What it does |
 |---|---|---|
 | `PORT` | `8080` | Port to listen on |
-| `HUB_DATA` | `data` (`/data` in Docker) | Folder for `settings.json` |
+| `HUB_DATA` | `data` (`/data` in Docker) | Folder for `settings.json` and `meals.json` |
 | `HUB_HOSTS` | none | Extra host names, comma-separated. IP addresses, single-word names, and names ending in `.local`, `.lan`, `.home`, `.internal`, `.home.arpa` or `.ts.net` always work |
 | `HUB_DEMO` | off | `1` shows made-up data and saves nothing |
 

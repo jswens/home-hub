@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp, isHomeHost } from "./app.ts";
+import { MealStore } from "./meals.ts";
 import { LiveSources } from "./sources.ts";
 import { SettingsStore } from "./store.ts";
 
@@ -21,7 +22,7 @@ afterEach(() => {
 
 function hub() {
   const store = new SettingsStore(dir);
-  const app = createApp({ store, sources: new LiveSources(store) });
+  const app = createApp({ store, sources: new LiveSources(store), meals: new MealStore(dir) });
   let cookie = "";
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await app.request(`http://hub.local:8080/api${path}`, {
@@ -96,21 +97,54 @@ describe("calendars", () => {
   });
 });
 
-describe("Mealie settings", () => {
-  it("doesn't send a saved token to a new address", async () => {
-    const fetch = vi.fn(async () => new Response("{}"));
-    vi.stubGlobal("fetch", fetch);
+describe("meals", () => {
+  const tacos = { name: " Tacos ", ingredients: ["Filling:", "1 onion", " "], steps: ["Chop."], link: "https://example.com/tacos" };
+
+  it("keeps recipes and the plan through a restart", async () => {
+    const first = hub();
+    const { body: recipe } = await first.call("POST", "/recipes", tacos);
+    expect(recipe).toMatchObject({ name: "Tacos", ingredients: ["Filling:", "1 onion"], steps: ["Chop."] });
+    await first.call("POST", "/meals", { date: "2026-12-28", type: "dinner", recipeId: recipe.id });
+    await first.call("POST", "/meals", { date: "2026-12-29", type: "lunch", title: "Leftovers", note: "Use up the tacos" });
+
     const { call } = hub();
-    await call("POST", "/admin/setup", { password: "correct horse" });
-    const mealTypes = ["dinner"];
-    expect((await call("PUT", "/settings/mealie", { url: "http://mealie.local:9925/", token: "tok", mealTypes })).body.mealie).toEqual({
-      url: "http://mealie.local:9925",
-      linkUrl: "",
-      hasToken: true,
-      mealTypes,
-    });
-    expect((await call("PUT", "/settings/mealie", { url: "http://evil.example", mealTypes })).status).toBe(400);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await call("GET", "/recipes")).body).toEqual([{ id: recipe.id, name: "Tacos", link: "https://example.com/tacos" }]);
+    expect((await call("GET", "/meals?start=2026-12-28&end=2026-12-29")).body).toMatchObject([
+      { date: "2026-12-28", type: "dinner", recipe: { id: recipe.id, name: "Tacos" } },
+      { date: "2026-12-29", type: "lunch", title: "Leftovers", note: "Use up the tacos" },
+    ]);
+    expect((await call("GET", "/meals?start=2026-12-29&end=2026-12-29")).body).toHaveLength(1);
+  });
+
+  it("moves, renames and removes", async () => {
+    const { call } = hub();
+    const plan = async () => (await call("GET", "/meals?start=2026-12-01&end=2026-12-31")).body;
+    const { body: recipe } = await call("POST", "/recipes", tacos);
+    const { body: meal } = await call("POST", "/meals", { date: "2026-12-28", type: "dinner", recipeId: recipe.id });
+    await call("PUT", `/meals/${meal.id}`, { date: "2026-12-30", type: "lunch", recipeId: recipe.id });
+    await call("PUT", `/recipes/${recipe.id}`, { ...tacos, name: "Fish tacos" });
+    expect(await plan()).toEqual([{ id: meal.id, date: "2026-12-30", type: "lunch", recipe: { id: recipe.id, name: "Fish tacos" } }]);
+
+    // A planned meal outlives its recipe, by name.
+    await call("DELETE", `/recipes/${recipe.id}`);
+    expect(await plan()).toEqual([{ id: meal.id, date: "2026-12-30", type: "lunch", title: "Fish tacos" }]);
+    expect((await call("GET", `/recipes/${recipe.id}`)).status).toBe(404);
+    await call("DELETE", `/meals/${meal.id}`);
+    expect(await plan()).toEqual([]);
+    expect((await call("DELETE", `/meals/${meal.id}`)).status).toBe(404);
+  });
+
+  it("refuses what it can't show", async () => {
+    const { call } = hub();
+    for (const bad of [{ name: " " }, { link: "javascript:alert(1)" }, { steps: "Chop." }, { ingredients: [1] }]) {
+      expect((await call("POST", "/recipes", { ...tacos, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    const meal = { date: "2026-12-28", type: "dinner", title: "Out" };
+    for (const bad of [{ date: "2026-02-30" }, { type: "brunch" }, { title: "" }]) {
+      expect((await call("POST", "/meals", { ...meal, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await call("POST", "/meals", { ...meal, recipeId: "gone" })).status).toBe(404);
+    expect((await call("GET", "/recipes")).body).toEqual([]);
   });
 });
 
@@ -130,6 +164,15 @@ describe("requests from other websites", () => {
 });
 
 describe("SettingsStore", () => {
+  it("drops a saved Mealie address and token at the next save", () => {
+    const file = join(dir, "settings.json");
+    writeFileSync(file, JSON.stringify({ mealie: { url: "http://mealie:9000", token: "tok", mealTypes: ["dinner"] }, display: { idleMinutes: 9, kioskDays: 4 } }));
+    const store = new SettingsStore(dir);
+    expect(store.get().display.idleMinutes).toBe(9);
+    store.update({ meals: { types: ["dinner"] } });
+    expect(readFileSync(file, "utf8")).not.toMatch(/mealie/);
+  });
+
   it("stops on a damaged file instead of replacing it", () => {
     const file = join(dir, "settings.json");
     writeFileSync(file, "{oops");

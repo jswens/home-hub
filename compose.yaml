@@ -1,4 +1,4 @@
-# Home Hub and Mealie on one always-on machine: `docker compose up -d --build`
+# Home Hub on an always-on machine: `docker compose up -d --build`
 services:
   home-hub:
     build: .
@@ -10,17 +10,5 @@ services:
     volumes:
       - home-hub-data:/data
 
-  mealie:
-    image: ghcr.io/mealie-recipes/mealie:latest
-    restart: unless-stopped
-    ports:
-      - "9925:9000"
-    environment:
-      TZ: America/New_York
-      ALLOW_SIGNUP: "false"
-    volumes:
-      - mealie-data:/app/data
-
 volumes:
   home-hub-data:
-  mealie-data:

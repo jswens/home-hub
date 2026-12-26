@@ -73,7 +73,7 @@ export function SettingsScreen() {
         <>
           <p className="placeholder">Addresses and tokens are easiest to paste from a computer: open this same page there.</p>
           <CalendarSettings calendars={view.calendars} save={(v) => save("calendars", v)} />
-          <MealSettings mealie={view.mealie} save={(v) => save("mealie", v)} />
+          <MealSettings meals={view.meals} save={(v) => save("meals", v)} />
           <ListSettings todoist={view.todoist} save={(v) => save("todoist", v)} />
           <DisplaySettingsForm display={view.display} save={(v) => save("display", v)} />
         </>

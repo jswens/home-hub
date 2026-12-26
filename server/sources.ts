@@ -1,20 +1,16 @@
-import type { CalendarInfo, EventsResponse, ListInfo, ListSummary, MealEntry, Recipe, TodoItem } from "../shared/types.ts";
+import type { CalendarInfo, EventsResponse, ListInfo, ListSummary, TodoItem } from "../shared/types.ts";
 import { HubError } from "./errors.ts";
 import { IcalCalendar } from "./ical.ts";
-import { MealieClient } from "./mealie.ts";
 import type { SettingsStore } from "./store.ts";
 import { TodoistClient } from "./todoist.ts";
 
 /**
- * Where the hub's data comes from. LiveSources uses the real services and
+ * Where data from outside services comes from. LiveSources uses the real services and
  * DemoSources made-up data. A new service (Home Assistant, say) plugs in here.
  */
 export interface Sources {
-  describe(): { calendars: CalendarInfo[]; mealsConfigured: boolean; listsConfigured: boolean; lists: ListInfo[] };
+  describe(): { calendars: CalendarInfo[]; listsConfigured: boolean; lists: ListInfo[] };
   events(start: Date, end: Date): Promise<EventsResponse>;
-  meals(start: string, end: string): Promise<MealEntry[]>;
-  recipe(id: string): Promise<Recipe>;
-  recipeImage(id: string): Promise<Response>;
   lists(): Promise<ListSummary[]>;
   items(listId: string): Promise<TodoItem[]>;
   addItem(listId: string, summary: string): Promise<void>;
@@ -31,10 +27,9 @@ export class LiveSources implements Sources {
   }
 
   describe() {
-    const { calendars, mealie, todoist } = this.store.get();
+    const { calendars, todoist } = this.store.get();
     return {
       calendars: calendars.map(({ id, name, color }) => ({ id, name, color })),
-      mealsConfigured: Boolean(mealie.url && mealie.token),
       listsConfigured: Boolean(todoist.token),
       lists: todoist.token ? todoist.lists : [],
     };
@@ -54,22 +49,6 @@ export class LiveSources implements Sources {
       this.store.get().calendars.map(async (c) => [c.id, await this.calendar(c.id, c.url).events(start, end)] as const),
     );
     return { calendars: Object.fromEntries(entries) };
-  }
-
-  private mealie(): MealieClient {
-    const { mealie } = this.store.get();
-    if (!mealie.url || !mealie.token) throw new HubError("Mealie isn't set up yet", 409);
-    return new MealieClient(mealie);
-  }
-
-  meals(start: string, end: string) {
-    return this.mealie().mealPlan(start, end);
-  }
-  recipe(id: string) {
-    return this.mealie().recipe(id);
-  }
-  recipeImage(id: string) {
-    return this.mealie().recipeImage(id);
   }
 
   private todoist(listId?: string): TodoistClient {

@@ -24,7 +24,7 @@ export interface HubInfo {
   version: string;
   demo: boolean;
   calendars: CalendarInfo[];
-  mealsConfigured: boolean;
+  /** The meals shown and offered when planning, in order. */
   mealTypes: string[];
   listsConfigured: boolean;
   lists: ListInfo[];
@@ -44,24 +44,27 @@ export interface EventsResponse {
   calendars: Record<string, { events: CalendarEvent[]; error?: string }>;
 }
 
-export interface RecipeSummary {
-  id: string;
+/** What the recipe form sends. */
+export interface RecipeInput {
   name: string;
   description?: string;
-  hasImage: boolean;
-  totalTime?: string;
   prepTime?: string;
   cookTime?: string;
   servings?: string;
-  /** The recipe's page in Mealie, or the site it was imported from. */
+  /** Web page the recipe came from. */
   link?: string;
+  /** One line each. A line ending in ":" is a heading, such as "For the sauce:". */
+  ingredients: string[];
+  steps: string[];
 }
 
-export interface Recipe extends RecipeSummary {
-  ingredients: { heading?: string; text: string }[];
-  steps: { heading?: string; text: string }[];
+export interface Recipe extends RecipeInput {
+  id: string;
 }
 
+export type RecipeSummary = Omit<Recipe, "ingredients" | "steps">;
+
+/** A planned meal: a recipe or, for things like "Leftovers", just a title. */
 export interface MealEntry {
   id: string;
   /** "YYYY-MM-DD" */
@@ -69,7 +72,16 @@ export interface MealEntry {
   type: string;
   title?: string;
   note?: string;
-  recipe?: RecipeSummary;
+  recipe?: { id: string; name: string };
+}
+
+export interface MealInput {
+  date: string;
+  type: string;
+  recipeId?: string;
+  /** Used when there's no recipe. */
+  title?: string;
+  note?: string;
 }
 
 export interface TodoItem {
@@ -85,7 +97,7 @@ export interface ListSummary extends ListInfo {
   openCount: number;
 }
 
-export const DEFAULT_MEAL_TYPES = ["breakfast", "lunch", "dinner", "side", "dessert", "snack", "drink"];
+export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];
 
 /** Distinct, readable on dark backgrounds. */
 export const CALENDAR_PALETTE = ["#5aa9ff", "#ff8a5b", "#7bd88f", "#d58cff", "#ffd166", "#4dd4c6", "#ff6b9a", "#a0a8ff"];
@@ -99,7 +111,7 @@ export interface AdminStatus {
 /** Settings as the Settings page sees them. Secrets are only reported as present. */
 export interface SettingsView {
   calendars: (CalendarInfo & { source: string })[];
-  mealie: { url: string; linkUrl: string; hasToken: boolean; mealTypes: string[] };
+  meals: { types: string[] };
   todoist: { hasToken: boolean; lists: ListInfo[] };
   display: DisplaySettings;
 }
@@ -111,15 +123,6 @@ export interface CalendarInput {
   color: string;
   /** The calendar's iCal address. Leave out to keep the saved one. */
   url?: string;
-}
-
-export interface MealieInput {
-  url: string;
-  /** Address used for "Open in Mealie" links, when browsers need a different one than the server. */
-  linkUrl?: string;
-  /** Leave out to keep the saved one. */
-  token?: string;
-  mealTypes: string[];
 }
 
 export interface TodoistInput {

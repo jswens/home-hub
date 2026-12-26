@@ -1,5 +1,5 @@
 import { addDays, startOfDay, ymd } from "../shared/dates.ts";
-import type { EventsResponse, HubInfo, ListSummary, MealEntry, Recipe, TodoItem } from "../shared/types.ts";
+import type { EventsResponse, HubInfo, ListSummary, MealEntry, Recipe, RecipeSummary, TodoItem } from "../shared/types.ts";
 
 /**
  * Checks the hub that is running now, with whatever it's connected to. Only
@@ -41,13 +41,12 @@ describe(`Home Hub at ${HUB_URL}`, () => {
     }
   });
 
-  it.skipIf(!hub.mealsConfigured)("reads the meal plan and opens a planned recipe", async () => {
+  it("reads the meal plan and opens every recipe", async () => {
+    const recipes = await get<RecipeSummary[]>("/recipes");
+    for (const { id } of recipes) expect((await get<Recipe>(`/recipes/${id}`)).id).toBe(id);
     const meals = await get<MealEntry[]>(`/meals?start=${ymd(addDays(today, -14))}&end=${ymd(addDays(today, 14))}`);
-    const planned = meals.find((m) => m.recipe)?.recipe;
-    if (!planned) return;
-    const recipe = await get<Recipe>(`/recipes/${planned.id}`);
-    expect(recipe.id).toBe(planned.id);
-    if (planned.hasImage) expect((await fetch(`${HUB_URL}/api/recipes/${planned.id}/image`)).status).toBe(200);
+    const unknown = meals.filter((m) => m.recipe && !recipes.some((r) => r.id === m.recipe!.id));
+    expect(unknown.length, "planned meals whose recipe is missing").toBe(0);
   });
 
   it.skipIf(!hub.lists.length)("reads every list, with matching counts", async () => {

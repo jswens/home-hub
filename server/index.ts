@@ -4,7 +4,8 @@ import { relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
-import { DemoSources } from "./demo.ts";
+import { demoMeals, DemoSources } from "./demo.ts";
+import { MealStore } from "./meals.ts";
 import { LiveSources } from "./sources.ts";
 import { SettingsStore } from "./store.ts";
 
@@ -23,7 +24,8 @@ try {
 }
 
 const store = new SettingsStore(demo ? undefined : dataDir);
-const app = createApp({ store, sources: demo ? new DemoSources() : new LiveSources(store), version, demo, hosts });
+const meals = demo ? new MealStore(undefined, demoMeals()) : new MealStore(dataDir);
+const app = createApp({ store, meals, sources: demo ? new DemoSources() : new LiveSources(store), version, demo, hosts });
 
 app.use(
   "*",
@@ -37,7 +39,7 @@ app.use(
 );
 
 const server = serve({ fetch: app.fetch, port }, () => {
-  console.log(`Home Hub is running on http://localhost:${port}${demo ? " with demo data" : `, settings in ${dataDir}`}`);
+  console.log(`Home Hub is running on http://localhost:${port}${demo ? " with demo data" : `, saving to ${dataDir}`}`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

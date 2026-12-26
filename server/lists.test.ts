@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { createApp } from "./app.ts";
+import { MealStore } from "./meals.ts";
 import { LiveSources } from "./sources.ts";
 import { SettingsStore } from "./store.ts";
 
@@ -29,7 +30,7 @@ function hub({ connected = true } = {}) {
   });
   const store = new SettingsStore();
   if (connected) store.update({ todoist: { token: "tok", lists: [{ id: "p1", name: "Groceries" }] } });
-  const app = createApp({ store, sources: new LiveSources(store) });
+  const app = createApp({ store, sources: new LiveSources(store), meals: new MealStore() });
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(`http://hub.local/api/lists${path}`, {
       method,
