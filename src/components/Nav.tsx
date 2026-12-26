@@ -1,10 +1,10 @@
-export type ScreenId = "agenda" | "meals" | "lists" | "home";
+export type ScreenId = "agenda" | "meals" | "lists" | "settings";
 
 const ITEMS: { id: ScreenId; label: string; icon: string }[] = [
   { id: "agenda", label: "Calendar", icon: "📅" },
   { id: "meals", label: "Meals", icon: "🍽️" },
   { id: "lists", label: "Lists", icon: "✅" },
-  { id: "home", label: "Home", icon: "🏠" },
+  { id: "settings", label: "Settings", icon: "⚙️" },
 ];
 
 export function Nav({

@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { useHubConfig } from "../hass/ConfigContext";
-import { formatLongDate } from "../lib/dates";
-import { ingredientText, mealTypeLabel, recipeImageUrl, recipePageUrl, type PlannedMeal } from "./mealie";
+import { formatLongDate } from "../../shared/dates";
+import { mealTypeLabel, type PlannedMeal } from "./meals";
 import { useRecipe } from "./useMeals";
 
 /** Full-screen recipe: ingredients and steps in large type. Tap items to cross them off. */
 export function RecipeView({ meal, onClose }: { meal: PlannedMeal; onClose: () => void }) {
   const summary = meal.recipe!;
-  const { recipe, loading, error } = useRecipe(summary.recipe_id);
-  const mealieUrl = useHubConfig().mealie?.url;
+  const { recipe, loading, error } = useRecipe(summary.id);
   const [done, setDone] = useState<Set<string>>(new Set());
   const toggle = (key: string) =>
     setDone((prev) => {
@@ -26,13 +24,11 @@ export function RecipeView({ meal, onClose }: { meal: PlannedMeal; onClose: () =
   }, [onClose]);
 
   const data = recipe ?? summary;
-  const image = recipeImageUrl(mealieUrl, data);
-  const link = recipePageUrl(mealieUrl, data);
   const facts = [
-    data.total_time && `Total ${data.total_time}`,
-    data.prep_time && `Prep ${data.prep_time}`,
-    data.perform_time && `Cook ${data.perform_time}`,
-    data.recipe_yield || (data.recipe_servings ? `${data.recipe_servings} servings` : ""),
+    data.totalTime && `Total ${data.totalTime}`,
+    data.prepTime && `Prep ${data.prepTime}`,
+    data.cookTime && `Cook ${data.cookTime}`,
+    data.servings,
   ].filter(Boolean) as string[];
 
   return (
@@ -47,14 +43,14 @@ export function RecipeView({ meal, onClose }: { meal: PlannedMeal; onClose: () =
       </header>
       <div className="recipe__body">
         <div className="recipe__intro">
-          {image && <img className="recipe__image" src={image} alt="" />}
+          {data.hasImage && <img className="recipe__image" src={`/api/recipes/${encodeURIComponent(data.id)}/image`} alt="" />}
           <div>
             <h1 className="recipe__title">{data.name}</h1>
             {facts.length > 0 && <p className="recipe__facts">{facts.join(" · ")}</p>}
             {data.description && <p className="recipe__description">{data.description}</p>}
-            {link && (
-              <a className="recipe__link" href={link} target="_blank" rel="noreferrer">
-                Open in {mealieUrl ? "Mealie" : "original site"}
+            {data.link && (
+              <a className="recipe__link" href={data.link} target="_blank" rel="noreferrer">
+                Open in Mealie
               </a>
             )}
           </div>
@@ -72,12 +68,12 @@ export function RecipeView({ meal, onClose }: { meal: PlannedMeal; onClose: () =
               <ul className="checklist">
                 {recipe.ingredients.map((ing, i) => {
                   const key = `i${i}`;
-                  if (ing.title && !ingredientText(ing)) return <li key={key} className="checklist__heading">{ing.title}</li>;
+                  if (!ing.text) return <li key={key} className="checklist__heading">{ing.heading}</li>;
                   return (
                     <li key={key}>
-                      {ing.title && <div className="checklist__heading">{ing.title}</div>}
+                      {ing.heading && <div className="checklist__heading">{ing.heading}</div>}
                       <button type="button" className="checklist__item" aria-pressed={done.has(key)} onClick={() => toggle(key)}>
-                        {ingredientText(ing)}
+                        {ing.text}
                       </button>
                     </li>
                   );
@@ -87,11 +83,11 @@ export function RecipeView({ meal, onClose }: { meal: PlannedMeal; onClose: () =
             <section aria-label="Steps">
               <h2>Steps</h2>
               <ol className="checklist checklist--steps">
-                {recipe.instructions.map((step, i) => {
+                {recipe.steps.map((step, i) => {
                   const key = `s${i}`;
                   return (
                     <li key={key}>
-                      {step.title && <div className="checklist__heading">{step.title}</div>}
+                      {step.heading && <div className="checklist__heading">{step.heading}</div>}
                       <button type="button" className="checklist__item" aria-pressed={done.has(key)} onClick={() => toggle(key)}>
                         <span className="checklist__number">{i + 1}</span>
                         <span>{step.text}</span>

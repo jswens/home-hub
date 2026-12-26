@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { addDays, daysFrom, formatMonthDay, isSameDay, relativeDayLabel } from "../lib/dates";
-import { mealsOn } from "../meals/mealie";
+import { addDays, daysFrom, formatMonthDay, isSameDay, relativeDayLabel } from "../../shared/dates";
+import { mealsOn } from "../meals/meals";
 import { MealList } from "../meals/MealList";
 import { useMeals } from "../meals/useMeals";
 
@@ -15,7 +15,7 @@ export function MealsScreen({ today }: { today: Date }) {
   return (
     <section className="screen meals-week" aria-label="Meals">
       <h1>Meals this week</h1>
-      {!configured && <div className="notice">Mealie isn't set up in Home Assistant yet. Add the Mealie integration to see meal plans.</div>}
+      {!configured && <div className="notice">Mealie isn't connected yet. Add it in Settings to see your meal plan.</div>}
       {error && (
         <div className="notice notice--error" role="alert">
           Couldn't load meals: {error}

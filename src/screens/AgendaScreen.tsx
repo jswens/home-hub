@@ -1,40 +1,32 @@
 import { useCallback, useMemo, useState } from "react";
-import { addDays, daysFrom, formatMonthDay, isSameDay, relativeDayLabel } from "../lib/dates";
+import { addDays, daysFrom, formatMonthDay, isSameDay, relativeDayLabel } from "../../shared/dates";
 import { useSwipe } from "../lib/hooks";
-import { useHass } from "../hass/HassContext";
-import { useHubConfig } from "../hass/ConfigContext";
-import { resolveCalendars, type ResolvedCalendar } from "../config";
+import type { CalendarInfo } from "../../shared/types";
+import { useHub } from "../api/HubContext";
 import { eventsForDay, timeLabel, type AgendaEvent } from "../calendar/events";
 import { useCalendarEvents } from "../calendar/useCalendarEvents";
 import { useHiddenCalendars } from "../calendar/useHiddenCalendars";
 import { useMeals } from "../meals/useMeals";
-import { mealsOn } from "../meals/mealie";
+import { mealsOn } from "../meals/meals";
 import { MealList } from "../meals/MealList";
 
 /** Day-by-day agenda of the configured calendars, with each day's planned meals underneath. */
 export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: number }) {
-  const { hass } = useHass();
-  const config = useHubConfig();
+  const { calendars } = useHub().hub;
   const [offset, setOffset] = useState(0);
   const page = useCallback((dir: "left" | "right") => setOffset((o) => o + (dir === "left" ? 1 : -1)), []);
   const swipeRef = useSwipe<HTMLDivElement>(page);
 
-  // Recompute only when the set of entities changes, not on every state update.
-  const entityKey = hass ? Object.keys(hass.states).filter((id) => id.startsWith("calendar.")).join(",") : "";
-  const calendars = useMemo(
-    () => resolveCalendars(config, hass?.states ?? {}),
-    [config, entityKey],
-  );
   const { hidden, toggle } = useHiddenCalendars();
-  const visible = useMemo(() => calendars.filter((c) => c.available && !hidden.includes(c.entity)), [calendars, hidden]);
-  const byEntity = useMemo(() => new Map(calendars.map((c) => [c.entity, c])), [calendars]);
+  const visibleIds = useMemo(() => calendars.map((c) => c.id).filter((id) => !hidden.includes(id)), [calendars, hidden]);
+  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
 
   const todayKey = today.toDateString();
   const days = useMemo(() => daysFrom(addDays(today, offset), dayCount), [todayKey, offset, dayCount]);
   const rangeStart = days[0];
   const rangeEnd = addDays(days[days.length - 1], 1);
-  const visibleIds = useMemo(() => visible.map((c) => c.entity), [visible]);
-  const { events, loading, error } = useCalendarEvents(visibleIds, rangeStart, rangeEnd);
+  const { events, loading, error, calendarErrors } = useCalendarEvents(rangeStart, rangeEnd);
+  const shown = useMemo(() => events.filter((e) => visibleIds.includes(e.calendar)), [events, visibleIds]);
   const mealsState = useMeals(rangeStart, days[days.length - 1]);
 
   return (
@@ -42,7 +34,7 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
       <div className="agenda__toolbar">
         <div className="chips" role="group" aria-label="Calendars">
           {calendars.map((c) => (
-            <CalendarChip key={c.entity} calendar={c} on={!hidden.includes(c.entity)} onToggle={() => toggle(c.entity)} />
+            <CalendarChip key={c.id} calendar={c} on={!hidden.includes(c.id)} onToggle={() => toggle(c.id)} />
           ))}
         </div>
         <div className="agenda__paging">
@@ -62,7 +54,19 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
           Couldn't load calendar events: {error}
         </div>
       )}
-      {calendars.length === 0 && <div className="notice">No calendars found. Add calendars in the Home Hub panel config.</div>}
+      {calendars
+        .filter((c) => calendarErrors[c.id] && !hidden.includes(c.id))
+        .map((c) => (
+          <div key={c.id} className="notice notice--error" role="alert">
+            {c.name} may be out of date: {calendarErrors[c.id]}
+          </div>
+        ))}
+      {mealsState.error && (
+        <div className="notice notice--error" role="alert">
+          Couldn't load meals: {mealsState.error}
+        </div>
+      )}
+      {calendars.length === 0 && <div className="notice">No calendars yet. Add them in Settings.</div>}
       <div
         ref={swipeRef}
         className="agenda__days"
@@ -70,7 +74,7 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
         style={{ gridTemplateColumns: `repeat(${dayCount}, minmax(0, 1fr))` }}
       >
         {days.map((day) => {
-          const { allDay, timed } = eventsForDay(events, day, visibleIds);
+          const { allDay, timed } = eventsForDay(shown, day, visibleIds);
           const isToday = isSameDay(day, today);
           return (
             <article key={day.toISOString()} className={`day${isToday ? " day--today" : ""}`} aria-label={formatMonthDay(day)}>
@@ -80,14 +84,14 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
               </header>
               <div className="day__events">
                 {allDay.map((e) => (
-                  <EventPill key={e.id} event={e} calendar={byEntity.get(e.calendar)} />
+                  <EventPill key={e.id} event={e} calendar={byId.get(e.calendar)} />
                 ))}
                 {timed.map((e) => (
                   <EventRow
                     key={e.id}
                     event={e}
                     day={day}
-                    calendar={byEntity.get(e.calendar)}
+                    calendar={byId.get(e.calendar)}
                     past={isToday && e.end <= today}
                   />
                 ))}
@@ -106,14 +110,12 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
   );
 }
 
-function CalendarChip({ calendar, on, onToggle }: { calendar: ResolvedCalendar; on: boolean; onToggle: () => void }) {
+function CalendarChip({ calendar, on, onToggle }: { calendar: CalendarInfo; on: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       className="chip"
       aria-pressed={on}
-      disabled={!calendar.available}
-      title={calendar.available ? undefined : `${calendar.entity} not found in Home Assistant`}
       onClick={onToggle}
       style={{ ["--cal" as string]: calendar.color }}
     >
@@ -123,7 +125,7 @@ function CalendarChip({ calendar, on, onToggle }: { calendar: ResolvedCalendar; 
   );
 }
 
-function EventPill({ event, calendar }: { event: AgendaEvent; calendar?: ResolvedCalendar }) {
+function EventPill({ event, calendar }: { event: AgendaEvent; calendar?: CalendarInfo }) {
   return (
     <div className="event event--allday" style={{ ["--cal" as string]: calendar?.color }} title={calendar?.name}>
       <span className="event__title">{event.title}</span>
@@ -131,7 +133,7 @@ function EventPill({ event, calendar }: { event: AgendaEvent; calendar?: Resolve
   );
 }
 
-function EventRow({ event, day, calendar, past }: { event: AgendaEvent; day: Date; calendar?: ResolvedCalendar; past: boolean }) {
+function EventRow({ event, day, calendar, past }: { event: AgendaEvent; day: Date; calendar?: CalendarInfo; past: boolean }) {
   return (
     <div className={`event event--timed${past ? " event--past" : ""}`} style={{ ["--cal" as string]: calendar?.color }} title={calendar?.name}>
       <div className="event__time">{timeLabel(event, day)}</div>

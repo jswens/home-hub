@@ -1,50 +1,37 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useHass } from "../hass/HassContext";
-import { useHubConfig } from "../hass/ConfigContext";
-import { resolveLists } from "../config";
-import { dueLabel, splitItems, supports, TodoFeature, type TodoItem } from "../lists/todo";
+import type { ListSummary, TodoItem } from "../../shared/types";
+import { useHub } from "../api/HubContext";
+import { usePolled } from "../api/usePolled";
+import { dueLabel, splitItems } from "../lists/todo";
 import { useTodoItems } from "../lists/useTodoItems";
 import { useSelectedList } from "../lists/useSelectedList";
 
-/** Todoist (or any HA to-do) lists: switch lists, check items off, add items. */
+/** To-do lists: switch lists, check items off, add items. */
 export function ListsScreen({ now }: { now: Date }) {
-  const { hass } = useHass();
-  const config = useHubConfig();
-  const entityKey = hass ? Object.keys(hass.states).filter((id) => id.startsWith("todo.")).join(",") : "";
-  const lists = useMemo(() => resolveLists(config, hass?.states ?? {}), [config, entityKey]);
-  const available = useMemo(() => lists.filter((l) => l.available).map((l) => l.entity), [lists]);
-  const [selected, select] = useSelectedList(available);
-  const { items, loading, error, setDone, add } = useTodoItems(selected);
+  const { hub } = useHub();
+  const { lists } = hub;
+  const { data: summaries, reload: reloadCounts } = usePolled<ListSummary[]>(lists.length ? "/lists" : null, 30_000);
+  const counts = useMemo(() => new Map(summaries?.map((l) => [l.id, l.openCount])), [summaries]);
+  const [selected, select] = useSelectedList(lists.map((l) => l.id));
+  const { items, loading, error, setDone, add } = useTodoItems(selected, reloadCounts);
   const { open, done } = splitItems(items);
   const [showDone, setShowDone] = useState(false);
-  const features = selected ? hass?.states[selected]?.attributes.supported_features : undefined;
-  const canAdd = supports(features, TodoFeature.CREATE);
-  const canUpdate = supports(features, TodoFeature.UPDATE);
 
   return (
     <section className="screen lists" aria-label="Lists">
       <div className="lists__tabs" role="tablist" aria-label="Lists">
         {lists.map((l) => (
-          <button
-            key={l.entity}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={l.entity === selected}
-            disabled={!l.available}
-            title={l.available ? undefined : `${l.entity} not found in Home Assistant`}
-            onClick={() => select(l.entity)}
-          >
+          <button key={l.id} type="button" role="tab" className="tab" aria-selected={l.id === selected} onClick={() => select(l.id)}>
             {l.name}
-            {l.available && (
-              <span className="tab__count">{Number(hass?.states[l.entity]?.state) || 0}</span>
-            )}
+            {counts.has(l.id) && <span className="tab__count">{counts.get(l.id)}</span>}
           </button>
         ))}
       </div>
 
       {lists.length === 0 && (
-        <div className="notice">No to-do lists found. Add the Todoist integration in Home Assistant to see your lists.</div>
+        <div className="notice">
+          {hub.listsConfigured ? "No lists chosen yet. Pick your Todoist lists in Settings." : "Todoist isn't connected yet. Add it in Settings to see your lists."}
+        </div>
       )}
       {error && (
         <div className="notice notice--error" role="alert">
@@ -54,13 +41,13 @@ export function ListsScreen({ now }: { now: Date }) {
 
       {selected && (
         <div className="lists__body" role="tabpanel" aria-busy={loading || undefined}>
-          {canAdd && <AddItem onAdd={add} />}
+          <AddItem onAdd={add} />
           <ul className="todo">
             {open.map((item) => (
-              <TodoRow key={item.uid} item={item} now={now} disabled={!canUpdate} onToggle={() => setDone(item, true)} />
+              <TodoRow key={item.id} item={item} now={now} onToggle={() => setDone(item, true)} />
             ))}
           </ul>
-          {!loading && open.length === 0 && <p className="placeholder">All done 🎉</p>}
+          {!loading && !error && open.length === 0 && <p className="placeholder">All done 🎉</p>}
           {done.length > 0 && (
             <>
               <button type="button" className="btn btn--text lists__done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
@@ -69,7 +56,7 @@ export function ListsScreen({ now }: { now: Date }) {
               {showDone && (
                 <ul className="todo todo--done">
                   {done.map((item) => (
-                    <TodoRow key={item.uid} item={item} now={now} disabled={!canUpdate} onToggle={() => setDone(item, false)} />
+                    <TodoRow key={item.id} item={item} now={now} onToggle={() => setDone(item, false)} />
                   ))}
                 </ul>
               )}
@@ -81,12 +68,12 @@ export function ListsScreen({ now }: { now: Date }) {
   );
 }
 
-function TodoRow({ item, now, disabled, onToggle }: { item: TodoItem; now: Date; disabled: boolean; onToggle: () => void }) {
-  const done = item.status === "completed";
+function TodoRow({ item, now, onToggle }: { item: TodoItem; now: Date; onToggle: () => void }) {
+  const { done } = item;
   const due = done ? undefined : dueLabel(item.due, now);
   return (
     <li>
-      <button type="button" className="todo__item" role="checkbox" aria-checked={done} disabled={disabled} onClick={onToggle}>
+      <button type="button" className="todo__item" role="checkbox" aria-checked={done} onClick={onToggle}>
         <span className="todo__box" aria-hidden="true">
           {done ? "✓" : ""}
         </span>

@@ -1,4 +1,4 @@
-import { mealTypeLabel, type PlannedMeal } from "./mealie";
+import { mealTypeLabel, type PlannedMeal } from "./meals";
 import { useOpenRecipe } from "./RecipeContext";
 
 /** Meals for one day. Meals with a recipe open the recipe view when tapped. */

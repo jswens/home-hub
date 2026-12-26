@@ -1,4 +1,5 @@
-import { dueLabel, splitItems, supports, TodoFeature, type TodoItem } from "./todo";
+import type { TodoItem } from "../../shared/types";
+import { dueLabel, splitItems } from "./todo";
 
 const now = new Date(2026, 11, 10, 10, 0);
 
@@ -24,20 +25,12 @@ describe("dueLabel", () => {
 describe("splitItems", () => {
   it("separates open and completed items, keeping order", () => {
     const items: TodoItem[] = [
-      { uid: "1", summary: "a", status: "needs_action" },
-      { uid: "2", summary: "b", status: "completed" },
-      { uid: "3", summary: "c", status: "needs_action" },
+      { id: "1", summary: "a", done: false },
+      { id: "2", summary: "b", done: true },
+      { id: "3", summary: "c", done: false },
     ];
     const { open, done } = splitItems(items);
-    expect(open.map((i) => i.uid)).toEqual(["1", "3"]);
-    expect(done.map((i) => i.uid)).toEqual(["2"]);
-  });
-});
-
-describe("supports", () => {
-  it("reads the supported_features bitmask", () => {
-    expect(supports(TodoFeature.CREATE | TodoFeature.UPDATE, TodoFeature.UPDATE)).toBe(true);
-    expect(supports(TodoFeature.CREATE, TodoFeature.UPDATE)).toBe(false);
-    expect(supports(undefined, TodoFeature.CREATE)).toBe(false);
+    expect(open.map((i) => i.id)).toEqual(["1", "3"]);
+    expect(done.map((i) => i.id)).toEqual(["2"]);
   });
 });

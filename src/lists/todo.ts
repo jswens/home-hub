@@ -1,29 +1,5 @@
-import { addDays, startOfDay } from "../lib/dates";
-
-/** A to-do item as Home Assistant sends it (todo/item/subscribe, todo/item/list). */
-export interface TodoItem {
-  uid: string;
-  summary: string;
-  status: "needs_action" | "completed";
-  /** "YYYY-MM-DD" or an ISO date-time. */
-  due?: string | null;
-  description?: string | null;
-}
-
-/** Bits of a todo entity's supported_features attribute. */
-export const TodoFeature = {
-  CREATE: 1,
-  DELETE: 2,
-  UPDATE: 4,
-  MOVE: 8,
-  SET_DUE_DATE: 16,
-  SET_DUE_DATETIME: 32,
-  SET_DESCRIPTION: 64,
-} as const;
-
-export function supports(features: unknown, feature: number): boolean {
-  return typeof features === "number" && (features & feature) === feature;
-}
+import { addDays, startOfDay } from "../../shared/dates";
+import type { TodoItem } from "../../shared/types";
 
 export interface SplitItems {
   open: TodoItem[];
@@ -33,8 +9,8 @@ export interface SplitItems {
 /** Open items (keeping the list's own order) and completed items. */
 export function splitItems(items: TodoItem[]): SplitItems {
   return {
-    open: items.filter((i) => i.status !== "completed"),
-    done: items.filter((i) => i.status === "completed"),
+    open: items.filter((i) => !i.done),
+    done: items.filter((i) => i.done),
   };
 }
 
