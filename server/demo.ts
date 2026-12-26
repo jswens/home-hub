@@ -1,6 +1,7 @@
-import type { CalendarEvent, MealEntry, Recipe, TodoItem } from "../shared/types.ts";
+import type { CalendarEvent, Recipe, TodoItem } from "../shared/types.ts";
 import { addDays, startOfDay, ymd } from "../shared/dates.ts";
 import { HubError } from "./errors.ts";
+import type { MealData } from "./meals.ts";
 import type { Sources } from "./sources.ts";
 
 function at(day: Date, hours: number, minutes = 0) {
@@ -29,58 +30,62 @@ function demoEvents(base: Date): Record<string, CalendarEvent[]> {
   };
 }
 
-const lines = (...text: string[]) => text.map((t) => ({ text: t }));
-
-const RECIPES: Record<"tacos" | "oats" | "pasta", Recipe> = {
-  tacos: {
-    id: "tacos",
-    name: "Sheet-pan chicken tacos",
-    description: "Weeknight tacos with peppers and onions roasted on one pan.",
-    hasImage: false,
-    totalTime: "35 minutes",
-    prepTime: "10 minutes",
-    cookTime: "25 minutes",
-    servings: "4 servings",
-    ingredients: [
-      ...lines("1½ lb boneless chicken thighs", "2 bell peppers, sliced", "1 red onion, sliced", "2 tbsp olive oil", "1 tbsp taco seasoning"),
-      { heading: "To serve", text: "8 small tortillas" },
-      { text: "Lime wedges, cilantro, sour cream" },
-    ],
-    steps: lines(
-      "Heat the oven to 425°F (220°C).",
-      "Toss chicken, peppers and onion with oil and seasoning on a sheet pan.",
-      "Roast for 20–25 minutes until the chicken is cooked through.",
-      "Slice the chicken and serve in warm tortillas with toppings.",
-    ),
-  },
-  oats: {
-    id: "oats",
-    name: "Overnight oats",
-    hasImage: false,
-    totalTime: "5 minutes",
-    ingredients: lines("½ cup rolled oats", "½ cup milk", "¼ cup yogurt", "1 tsp maple syrup"),
-    steps: lines("Stir everything together in a jar.", "Refrigerate overnight."),
-  },
-  pasta: {
-    id: "pasta",
-    name: "Lemon garlic pasta",
-    hasImage: false,
-    totalTime: "20 minutes",
-    ingredients: lines("12 oz spaghetti", "3 cloves garlic", "1 lemon", "Parmesan"),
-    steps: lines("Cook pasta.", "Sauté garlic in butter, add lemon and pasta water.", "Toss with pasta and parmesan."),
-  },
+const TACOS: Recipe = {
+  id: "tacos",
+  name: "Sheet-pan chicken tacos",
+  description: "Weeknight tacos with peppers and onions roasted on one pan.",
+  prepTime: "10 minutes",
+  cookTime: "25 minutes",
+  servings: "4 servings",
+  ingredients: [
+    "1½ lb boneless chicken thighs",
+    "2 bell peppers, sliced",
+    "1 red onion, sliced",
+    "2 tbsp olive oil",
+    "1 tbsp taco seasoning",
+    "To serve:",
+    "8 small tortillas",
+    "Lime wedges, cilantro, sour cream",
+  ],
+  steps: [
+    "Heat the oven to 425°F (220°C).",
+    "Toss chicken, peppers and onion with oil and seasoning on a sheet pan.",
+    "Roast for 20–25 minutes until the chicken is cooked through.",
+    "Slice the chicken and serve in warm tortillas with toppings.",
+  ],
+};
+const OATS: Recipe = {
+  id: "oats",
+  name: "Overnight oats",
+  prepTime: "5 minutes",
+  servings: "1 jar",
+  ingredients: ["½ cup rolled oats", "½ cup milk", "¼ cup yogurt", "1 tsp maple syrup"],
+  steps: ["Stir everything together in a jar.", "Refrigerate overnight."],
+};
+const PASTA: Recipe = {
+  id: "pasta",
+  name: "Lemon garlic pasta",
+  prepTime: "5 minutes",
+  cookTime: "15 minutes",
+  servings: "4 servings",
+  ingredients: ["12 oz spaghetti", "3 cloves garlic", "1 lemon", "Parmesan"],
+  steps: ["Cook pasta.", "Sauté garlic in butter, add lemon and pasta water.", "Toss with pasta and parmesan."],
 };
 
-function demoMeals(base: Date): MealEntry[] {
+/** Recipes and a plan around today, to start a MealStore with. */
+export function demoMeals(base = new Date()): MealData {
   const d = (n: number) => ymd(addDays(startOfDay(base), n));
-  return [
-    { id: "1", type: "breakfast", date: d(0), recipe: RECIPES.oats },
-    { id: "2", type: "dinner", date: d(0), recipe: RECIPES.tacos },
-    { id: "3", type: "dinner", date: d(1), recipe: RECIPES.pasta },
-    { id: "4", type: "lunch", date: d(2), title: "Leftovers", note: "Use up the tacos" },
-    { id: "5", type: "dinner", date: d(2), title: "Eating out" },
-    { id: "6", type: "dinner", date: d(4), recipe: RECIPES.tacos },
-  ];
+  return {
+    recipes: [TACOS, OATS, PASTA],
+    plan: [
+      { id: "1", type: "breakfast", date: d(0), recipeId: "oats" },
+      { id: "2", type: "dinner", date: d(0), recipeId: "tacos" },
+      { id: "3", type: "dinner", date: d(1), recipeId: "pasta" },
+      { id: "4", type: "lunch", date: d(2), title: "Leftovers", note: "Use up the tacos" },
+      { id: "5", type: "dinner", date: d(2), title: "Eating out" },
+      { id: "6", type: "dinner", date: d(4), recipeId: "tacos" },
+    ],
+  };
 }
 
 function demoItems(base: Date): Record<string, TodoItem[]> {
@@ -113,7 +118,6 @@ export class DemoSources implements Sources {
         { id: "family", name: "Family", color: "#5aa9ff" },
         { id: "john", name: "John", color: "#ff8a5b" },
       ],
-      mealsConfigured: true,
       listsConfigured: true,
       lists: [
         { id: "groceries", name: "Groceries" },
@@ -124,17 +128,6 @@ export class DemoSources implements Sources {
 
   async events() {
     return { calendars: Object.fromEntries(Object.entries(demoEvents(new Date())).map(([id, events]) => [id, { events }])) };
-  }
-  async meals(start: string, end: string) {
-    return demoMeals(new Date()).filter((m) => m.date >= start && m.date <= end);
-  }
-  async recipe(id: string) {
-    const recipe = Object.values(RECIPES).find((r) => r.id === id);
-    if (!recipe) throw new HubError("Recipe not found", 404);
-    return recipe;
-  }
-  async recipeImage(): Promise<Response> {
-    throw new HubError("No photo", 404);
   }
   async lists() {
     return this.describe().lists.map((l) => ({ ...l, openCount: this.todo[l.id].filter((i) => !i.done).length }));

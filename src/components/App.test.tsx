@@ -114,9 +114,9 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: /Settings/ }));
     fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "correct horse" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
-    const form = within(await screen.findByRole("form", { name: "Meals (Mealie)" }));
-    fireEvent.change(form.getByLabelText(/Mealie address/), { target: { value: "http://mealie.local:9925" } });
+    const form = within(await screen.findByRole("form", { name: "Lists (Todoist)" }));
+    fireEvent.change(form.getByLabelText(/API token/), { target: { value: "bad" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
-    expect(await form.findByRole("alert")).toHaveTextContent("Paste a Mealie API token");
+    expect(await form.findByRole("alert")).toHaveTextContent("Todoist couldn't find that");
   });
 });

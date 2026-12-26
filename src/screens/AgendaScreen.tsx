@@ -97,11 +97,9 @@ export function AgendaScreen({ today, dayCount }: { today: Date; dayCount: numbe
                 ))}
                 {!loading && allDay.length === 0 && timed.length === 0 && <p className="placeholder">Nothing planned</p>}
               </div>
-              {mealsState.configured && (
-                <div className="day__meals" aria-label={`Meals ${formatMonthDay(day)}`}>
-                  <MealList meals={mealsOn(mealsState.meals, day)} compact />
-                </div>
-              )}
+              <div className="day__meals" aria-label={`Meals ${formatMonthDay(day)}`}>
+                <MealList meals={mealsOn(mealsState.meals, day)} compact />
+              </div>
             </article>
           );
         })}

@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AdminStatus, HubInfo } from "../shared/types.ts";
 import { Admin, SESSION_MS } from "./auth.ts";
 import { HubError } from "./errors.ts";
+import type { MealStore } from "./meals.ts";
 import { SettingsService } from "./settings.ts";
 import type { Sources } from "./sources.ts";
 import type { SettingsStore } from "./store.ts";
@@ -16,6 +17,7 @@ const MAX_BODY = 256 * 1024;
 export interface AppOptions {
   store: SettingsStore;
   sources: Sources;
+  meals: MealStore;
   version?: string;
   demo?: boolean;
   /** Extra host names the hub is reached by, e.g. hub.example.com. */
@@ -40,7 +42,7 @@ export function isHomeHost(host: string | undefined, extra: string[] = []): bool
   return /\.(local|lan|home|internal|localhost|home\.arpa|ts\.net)$/.test(name) || extra.includes(name);
 }
 
-export function createApp({ store, sources, version = "dev", demo = false, hosts = [] }: AppOptions) {
+export function createApp({ store, sources, meals, version = "dev", demo = false, hosts = [] }: AppOptions) {
   const app = new Hono();
   const admin = new Admin(store);
   const settings = new SettingsService(store);
@@ -79,11 +81,11 @@ export function createApp({ store, sources, version = "dev", demo = false, hosts
     return data as T;
   }
 
-  // What the screens read. Open to anyone on the home network.
+  // What the screens read and change. Open to anyone on the home network.
 
   app.get("/api/hub", (c) => {
-    const { mealie, display } = store.get();
-    const info: HubInfo = { version, demo, ...sources.describe(), mealTypes: mealie.mealTypes, display };
+    const settings = store.get();
+    const info: HubInfo = { version, demo, ...sources.describe(), mealTypes: settings.meals.types, display: settings.display };
     return c.json(info);
   });
 
@@ -94,20 +96,26 @@ export function createApp({ store, sources, version = "dev", demo = false, hosts
     return c.json(await sources.events(start, end));
   });
 
-  app.get("/api/meals", async (c) => {
+  app.get("/api/meals", (c) => {
     const start = c.req.query("start") ?? "";
     const end = c.req.query("end") ?? "";
     if (!YMD.test(start) || !YMD.test(end)) throw new HubError("Bad date range", 400);
-    return c.json(await sources.meals(start, end));
+    return c.json(meals.plan(start, end));
+  });
+  app.post("/api/meals", async (c) => c.json(meals.addMeal(await body(c))));
+  app.put("/api/meals/:id", async (c) => c.json(meals.changeMeal(c.req.param("id"), await body(c))));
+  app.delete("/api/meals/:id", (c) => {
+    meals.removeMeal(c.req.param("id"));
+    return c.json({ ok: true });
   });
 
-  app.get("/api/recipes/:id", async (c) => c.json(await sources.recipe(c.req.param("id"))));
-
-  app.get("/api/recipes/:id/image", async (c) => {
-    const image = await sources.recipeImage(c.req.param("id"));
-    const type = image.headers.get("content-type") ?? "";
-    if (!/^image\/(webp|jpeg|png|avif|gif)/.test(type)) throw new HubError("No photo", 404);
-    return new Response(image.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=3600" } });
+  app.get("/api/recipes", (c) => c.json(meals.recipes()));
+  app.post("/api/recipes", async (c) => c.json(meals.addRecipe(await body(c))));
+  app.get("/api/recipes/:id", (c) => c.json(meals.recipe(c.req.param("id"))));
+  app.put("/api/recipes/:id", async (c) => c.json(meals.changeRecipe(c.req.param("id"), await body(c))));
+  app.delete("/api/recipes/:id", (c) => {
+    meals.removeRecipe(c.req.param("id"));
+    return c.json({ ok: true });
   });
 
   app.get("/api/lists", async (c) => c.json(await sources.lists()));
@@ -167,8 +175,8 @@ export function createApp({ store, sources, version = "dev", demo = false, hosts
     await settings.setCalendars(await body(c));
     return c.json(settings.view());
   });
-  app.put("/api/settings/mealie", async (c) => {
-    await settings.setMealie(await body(c));
+  app.put("/api/settings/meals", async (c) => {
+    settings.setMeals(await body(c));
     return c.json(settings.view());
   });
   app.put("/api/settings/todoist", async (c) => {
