@@ -1,28 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createApp } from "../../server/app";
-import { DemoSources } from "../../server/demo";
-import { SettingsStore } from "../../server/store";
-import { HubProvider } from "../api/HubContext";
-import { App } from "./App";
-
-/** Runs the real server in memory with demo data, and sends the app's requests to it. */
-async function renderApp() {
-  const store = new SettingsStore();
-  const server = createApp({ store, sources: new DemoSources(), demo: true });
-  let cookie = "";
-  vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
-    const res = await server.request(`http://hub.local${path}`, { ...init, headers: { ...init.headers, cookie } });
-    cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
-    return res;
-  });
-  render(
-    <HubProvider>
-      <App kiosk={false} />
-    </HubProvider>,
-  );
-  await screen.findByRole("navigation");
-  return { store };
-}
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { renderApp } from "../test-utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();

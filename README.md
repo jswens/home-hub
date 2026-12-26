@@ -81,6 +81,9 @@ Set these as environment variables.
 ```bash
 npm run dev          # server and web app with live reload, using your saved settings
 npm test
+npm run test:live    # checks a hub that's running now; reads only, changes nothing
 npm run typecheck
 npm run build
 ```
+
+`test:live` looks at `http://localhost:8080`. To check another hub, set `HUB_URL`. Services that aren't connected yet are skipped.
